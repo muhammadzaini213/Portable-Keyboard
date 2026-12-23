@@ -377,7 +377,10 @@ class TypingTest : Instrumentation() {
     }
 
     /** The keyboard looks for plugins right after it opens. */
-    private fun waitForPlugin() = SystemClock.sleep(1000)
+    private fun waitForPlugin() {
+        SystemClock.sleep(1000)
+        findKeyboard()
+    }
 
     /** The place of the emoji key, also when it is not there. */
     private fun tapEmoji() {
@@ -635,11 +638,13 @@ class TypingTest : Instrumentation() {
             val now = Rect()
             for (window in uiAutomation.windows) {
                 if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
-                find(window.root)?.getBoundsInScreen(now)
+                // refresh: Android keeps nodes, and the first ones may be from before the keyboard
+                // moved up above the navigation bar. Every touch would land one row too low.
+                find(window.root)?.takeIf { it.refresh() }?.getBoundsInScreen(now)
             }
             same = if (!now.isEmpty && now == last) same + 1 else 0
             last = now
-            same >= 6
+            same >= 8
         }
         board.set(last)
         board.top += (OVERHANG_DP * targetContext.resources.displayMetrics.density).toInt()
