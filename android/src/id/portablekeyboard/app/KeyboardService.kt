@@ -12,6 +12,8 @@ import android.view.inputmethod.InputMethodManager
 class KeyboardService : InputMethodService() {
 
     private val shift = Shift()
+    private val prefs by lazy { Prefs(this) }
+    private val feedback by lazy { Feedback(this) }
     private var view: KeyboardView? = null
 
     /** Where the ABC key goes back to. */
@@ -19,14 +21,18 @@ class KeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         window?.window?.navigationBarColor = getColorCompat(R.color.bg)
-        return KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard).also { view = it }
+        return KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard) { key ->
+            view?.let { feedback.press(it, key) }
+        }.also { view = it }
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val view = view ?: return
         view.enterIcon = enterIcon(info)
-        view.previews = !Fields.isPassword(info.inputType)
+        feedback.vibrate = prefs.vibrate
+        feedback.sound = prefs.sound
+        view.previews = prefs.previews && !Fields.isPassword(info.inputType)
         // The same field restarting (an app changed its text) must not close the symbol page.
         if (restarting) {
             updateShift()

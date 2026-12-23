@@ -63,6 +63,24 @@ ABC  <  space  >  ⏎
 - A pressed character key shows a preview above it. **Password fields show no previews.**
 - Previews and alternatives are drawn in a see-through strip above the keys. Touches on that strip go to the app behind it.
 
+## Feedback
+
+- Every key vibrates on touch down, through Android's own keyboard feedback: no permission, and the phone's vibration settings still apply.
+- Key sounds are off by default. When on, they play at the phone's default volume for key sounds.
+
+## Settings
+
+| Setting | Default |
+|---|---|
+| Vibrate on key press | on |
+| Sound on key press | off |
+| Show a preview of the pressed key | on |
+| App language: phone, English, Indonesian | phone |
+
+A change applies the next time the keyboard opens. Settings open from the app and from Android's
+keyboard list. They are kept in device-protected storage, so the keyboard also works for the
+screen lock password right after a restart; nothing private is stored there.
+
 ## Shift
 
 | State | Look | Changes to |
