@@ -43,7 +43,11 @@
 
 **Cursor on the space bar:** slide to move it — hold to switch to another keyboard.
 
-**A few settings:** vibration, sound, key previews, suggestions, correction, learning and the app language (English or Indonesian). That is all.
+**Fits the hand:** keys from 80 to 130 percent of the usual height, a one-handed mode on either side (hold Enter), and a page of its own for tablets.
+
+**Works with TalkBack:** every key can be explored by touch, is read out, and is typed when the finger lifts.
+
+**A few settings:** theme (dark gold, dark, light), size, vibration, sound, key previews, suggestions, correction, learning and the app language (English or Indonesian). That is all.
 
 **Old phones too:** Android 5.0 and newer.
 
