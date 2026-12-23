@@ -109,6 +109,9 @@ class KeyboardView(
         private set
     private var rowHeight = 0f
 
+    /** Above and below each key. */
+    private var gap = 0f
+
     /** The button beside the keys under the finger, or null. */
     private var pressedSide: Side? = null
 
@@ -191,6 +194,9 @@ class KeyboardView(
         keysLeft = (size.left * density).toInt()
         keysWidth = (size.width * density).toInt()
         rowHeight = size.row * density
+        gap = Math.min(4 * density, rowHeight * 0.075f)
+        // On very low keys the usual letters would stick out.
+        letterPaint.textSize = Math.min((if (isTablet) 26 else 23) * density, (rowHeight - 2 * gap) * 0.75f)
         setMeasuredDimension(
             width,
             overhang + (rowHeight * layout.rows.size).toInt(),
@@ -550,7 +556,7 @@ class KeyboardView(
             for (key in row) {
                 rect.set(key.x * unit, index * rowHeight, key.right * unit, (index + 1) * rowHeight)
                 rect.offset(0f, overhang.toFloat())
-                rect.inset(2.5f * density, 4 * density)
+                rect.inset(2.5f * density, gap)
                 drawKey(canvas, key)
             }
         }
