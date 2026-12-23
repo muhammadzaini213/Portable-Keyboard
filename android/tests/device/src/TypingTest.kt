@@ -267,12 +267,11 @@ class TypingTest : Instrumentation() {
             tap(key(KeyType.BACKSPACE)); expect("selama")
         }
         test("another word from the bar", message) {
-            waitForPlugin(); swipe("selamat"); expect("selamat")
-            // A slow phone tells of the new bar a little later.
-            until("another word on the bar") { shown().let { it[1] == "selamat" && it[0].length > 1 } }
-            val other = shown()[0]
-            suggestion(0); expect(other); suggestion(0); expect("selamat")
-            swipe("pagi"); expect("selamat pagi")
+            waitForPlugin(); swipe("makan"); expect("makan"); SystemClock.sleep(500)
+            val bar = shown()
+            if (bar[1] != "makan" || bar[0].length < 2) throw AssertionError("the bar shows $bar")
+            suggestion(0); expect(bar[0]); suggestion(0); expect("makan")
+            swipe("pagi"); expect("makan pagi")
         }
         test("swiping with capitals", sentences) {
             waitForPlugin(); SystemClock.sleep(300); swipe("selamat"); expect("Selamat"); swipe("pagi"); expect("Selamat pagi")

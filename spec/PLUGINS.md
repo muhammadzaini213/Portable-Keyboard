@@ -128,9 +128,9 @@ Double letters, `'` and `-` cost nothing, so `dont` finds `don't`. A learned wor
 
 | Each letter missed by about | Usual words, as often as they are used | Less usual words |
 |---|---|---|
-| nothing | 96% first, 99% among three | 93% and 99% |
+| nothing | 97% first, 99% among three | 93% and 99% |
 | 0.2 of a key | 94% and 99% | 90% and 99% |
-| 0.35 of a key | 84% and 92% | 71% and 86% |
+| 0.35 of a key | 85% and 96% | 79% and 93% |
 
 Words that lie on the same line, such as `to` and `too`, cannot be told apart: the more usual one is typed.
 
