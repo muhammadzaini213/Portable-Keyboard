@@ -29,7 +29,23 @@ ABC  ,  space  .  ⏎
 ABC  <  space  >  ⏎
 ```
 
-Number, phone and date fields open on the symbol page.
+## Field types
+
+| Field | Page |
+|---|---|
+| Number | big digits with `-` `,` `.` and space |
+| Phone | big digits with `-` `+` `*` `#` |
+| Date and time | big digits with `/` `:` `-` and space |
+| E-mail | letters with `@` in place of the comma |
+| Web address | letters with `/` in place of the comma |
+
+`ABC` on a symbol page goes back to the page the field started with.
+
+## Space bar
+
+- Slide along it to move the cursor, one place per 9 dp. A slide types no space.
+- The cursor stops at the ends of the text and never jumps to another field. It moves over an emoji as a whole, and follows the direction you slide in right-to-left text too.
+- A long press opens Android's keyboard picker.
 
 ## Touch
 
