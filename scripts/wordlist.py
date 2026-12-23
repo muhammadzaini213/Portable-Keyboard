@@ -152,7 +152,9 @@ def indonesian(counts, english_counts, english_total, scowl):
         for word in words.split():
             out[word] = max(out.get(word, 0), int(per_million * total / 1e6))
     for word in CAPITAL_ID:
-        out[word] = max(out.pop(word.lower(), 0), int(60 * total / 1e6))
+        # Film subtitles rarely mention them; people here do.
+        per_million = 300 if word in ("Indonesia", "Jakarta") else 60
+        out[word] = max(out.pop(word.lower(), 0), int(per_million * total / 1e6))
     return out, total
 
 
