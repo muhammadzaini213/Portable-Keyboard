@@ -28,7 +28,7 @@ keytool -genkeypair -keystore "$OUT/other.keystore" -storepass android -keypass 
     -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Somebody else" 2> /dev/null
 "$BT/apksigner" sign --ks "$OUT/other.keystore" --ks-pass pass:android \
     --out "$OUT/foreign.apk" ../plugins/emoji/build/PortableKeyboard-Emoji.apk
-for plugin in emoji clipboard spanish; do
+for plugin in emoji clipboard spanish swipe; do
     cp "../plugins/$plugin/build/PortableKeyboard-${plugin^}.apk" "$OUT/$plugin.apk"
 done
 echo "done: $OUT"

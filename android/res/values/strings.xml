@@ -59,6 +59,8 @@
 
     <string name="plugin_clipboard">Clipboard</string>
     <string name="plugin_clipboard_text">What you copied in the last hour, and what you pinned. Kept on this phone only. Passwords marked as such are left out.</string>
+    <string name="plugin_swipe">Swipe typing</string>
+    <string name="plugin_swipe_text">Type a word by sliding over its letters</string>
     <string name="plugin_spanish">Español</string>
     <string name="plugin_spanish_text">Spanish letters and suggestions. A globe key changes the language. Word list: FrequencyWords by Hermit Dave, made from OpenSubtitles (CC BY-SA 4.0, changed).</string>
 

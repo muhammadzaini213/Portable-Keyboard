@@ -58,6 +58,8 @@
 
     <string name="plugin_clipboard">Clipboard</string>
     <string name="plugin_clipboard_text">Yang kamu salin dalam satu jam terakhir, dan yang kamu sematkan. Hanya disimpan di HP ini. Kata sandi yang ditandai rahasia tidak disimpan.</string>
+    <string name="plugin_swipe">Ketik geser</string>
+    <string name="plugin_swipe_text">Ketik kata dengan menggeser jari melewati huruf-hurufnya</string>
     <string name="plugin_spanish">Español</string>
     <string name="plugin_spanish_text">Huruf dan saran kata Spanyol. Tombol bola dunia mengganti bahasa. Daftar kata: FrequencyWords oleh Hermit Dave, dari OpenSubtitles (CC BY-SA 4.0, diubah).</string>
 

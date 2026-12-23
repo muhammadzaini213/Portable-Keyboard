@@ -77,7 +77,7 @@ jobs:
           android/tests/device/build.sh
           mkdir -p apk/device
           cp android/build/PortableKeyboard-debug.apk apk/
-          cp android/build/device/{test,crash,foreign,emoji,clipboard,spanish}.apk apk/device/
+          cp android/build/device/{test,crash,foreign,emoji,clipboard,spanish,swipe}.apk apk/device/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PortableKeyboard

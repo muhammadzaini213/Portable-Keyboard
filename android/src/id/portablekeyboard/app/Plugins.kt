@@ -16,11 +16,13 @@ enum class PluginStatus {
             // First: nothing else a stranger's package says about itself counts.
             !sameKey -> OTHER_KEY
             api < Api.OLDEST -> OLD_PLUGIN
-            api > Api.VERSION || kind != Api.KIND_PANEL && kind != Api.KIND_LANGUAGE -> OLD_KEYBOARD
+            api > Api.VERSION || kind !in KINDS -> OLD_KEYBOARD
             crashed -> CRASHED
             off -> OFF
             else -> ON
         }
+
+        private val KINDS = listOf(Api.KIND_PANEL, Api.KIND_LANGUAGE, Api.KIND_SWIPE)
     }
 }
 
@@ -86,6 +88,7 @@ class Plugins(private val context: Context) {
     companion object {
         const val EMOJI = Api.PACKAGE_PREFIX + "emoji"
         const val CLIPBOARD = Api.PACKAGE_PREFIX + "clipboard"
+        const val SWIPE = Api.PACKAGE_PREFIX + "swipe"
         const val LANGUAGE = Api.PACKAGE_PREFIX + "lang."
         const val SPANISH = LANGUAGE + "es"
 

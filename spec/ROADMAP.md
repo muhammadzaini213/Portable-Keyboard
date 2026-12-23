@@ -61,9 +61,12 @@ item has an issue in it. Patch releases in between are expected.
 
 - **Stable release:** the `v0.9` line with its fixes, nothing new. Tested on emulators only; what a real phone shows is fixed in patch releases ([REVIEW.md](REVIEW.md#not-tested)).
 
-## After v1.0
+### v1.1.0: Swipe typing
 
-- **Swipe typing plugin.**
+- **Swipe plugin:** type a word by sliding over its letters, with the installed dictionaries ([PLUGINS.md](PLUGINS.md#swipe-plugin)).
+
+## Later
+
 - More language plugins.
 
 ## Out of scope

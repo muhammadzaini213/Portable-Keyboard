@@ -3,8 +3,8 @@
 #
 # Usage: ./run.sh KEYBOARD.apk TEST_DIR OUTPUT_DIR PART   (TEST_DIR: see build.sh)
 #
-# PART is "typing" (typing and plugins), "comfort" (TalkBack, sizes, themes) or "speed" (time and
-# memory). They need nothing from each other, so CI runs them side by side.
+# PART is "typing" (typing and plugins), "comfort" (TalkBack, sizes, themes) or "speed" (time,
+# memory and the Swipe plugin). They need nothing from each other, so CI runs them side by side.
 #
 # Emulators only: it changes the current keyboard.
 set -euo pipefail
@@ -223,6 +223,8 @@ if [[ -n "$other" ]]; then
 fi
 $adb shell cat /proc/meminfo | head -1 | tee -a "$out/measured.txt"
 $adb shell cat /proc/cpuinfo | grep -c ^processor | sed 's/^/processors: /' | tee -a "$out/measured.txt"
+$adb install "$2/swipe.apk"
+run_suite swipe ""
 collect
 judge
 exit
