@@ -92,11 +92,12 @@ class TypingTest : Instrumentation() {
             tap(key(KeyType.SHIFT)); slide(key("e"), key("r"), wait = 600); expect("1éóÉ")
             slide(key("a"), key("a"), wait = 600); expect("1éóÉá")
         }
+        // g has no alternatives, so the pause for the picture opens nothing.
         test("preview", TYPE_CLASS_TEXT) {
-            slide(key("t"), key("t"), wait = 100, picture = "preview"); expect("t")
+            slide(key("g"), key("g"), wait = 100, picture = "preview"); expect("g")
         }
         test("no preview of a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
-            slide(key("t"), key("t"), wait = 100, picture = "preview-password"); expect("t")
+            slide(key("g"), key("g"), wait = 100, picture = "preview-password"); expect("g")
         }
         test("numbers", TYPE_CLASS_NUMBER) {
             page = Layouts.symbols
@@ -141,7 +142,7 @@ class TypingTest : Instrumentation() {
         } catch (e: Throwable) {
             failed++
             report("FAIL  $name: $e")
-            screenshot("failed-$name")
+            screenshot("failed-" + name.replace(' ', '-'))
         }
     }
 
