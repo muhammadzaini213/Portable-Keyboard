@@ -330,7 +330,7 @@
     var m = name.match(/\.([A-Za-z]+)$/);
     return m ? m[1].toLowerCase() : '';
   }
-  function sizeMb(bytes) { return (bytes / 1048576).toFixed(1) + ' MB'; }
+  function sizeMb(bytes) { return bytes < 1048576 ? Math.round(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'; }
 
   function fallback(container) {
     container.innerHTML = '';
