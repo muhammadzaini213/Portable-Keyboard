@@ -2,12 +2,16 @@ package id.portablekeyboard.app
 
 import android.app.KeyguardManager
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -55,6 +59,9 @@ class KeyboardService : InputMethodService() {
 
     private var view: KeyboardView? = null
 
+    /** The view has not shown a page yet: a turned phone makes a new one. */
+    private var isNew = false
+
     private val background = Executors.newSingleThreadExecutor()
     private val loader by lazy { PluginLoader(this) }
     private var plugins = Found()
@@ -94,13 +101,15 @@ class KeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         closePanel() // a turned phone asks for new views
-        window?.window?.navigationBarColor = getColorCompat(R.color.bg)
+        val palette = Palette.of(this)
+        navigationBar(palette)
         val view = KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard, { key ->
             view?.let { feedback.press(it, key) }
-        }, ::onSuggestion)
+        }, ::onSuggestion, ::useSide, palette)
         this.view = view
+        isNew = true
         val frame = FrameLayout(this).apply {
-            setBackgroundColor(getColorCompat(R.color.bg))
+            setBackgroundColor(palette.bg)
             isClickable = true // no touch falls through to the keys
             visibility = View.GONE
         }
@@ -111,26 +120,66 @@ class KeyboardService : InputMethodService() {
         }
     }
 
+    @Suppress("DEPRECATION") // the new way needs Android 11
+    private fun navigationBar(palette: Palette) {
+        val window = window?.window ?: return
+        // Before Android 8 its buttons are always white.
+        window.navigationBarColor = if (palette.isLight && Build.VERSION.SDK_INT < 26) Palette.DARK.bg else palette.bg
+        if (Build.VERSION.SDK_INT < 26) return
+        val old = window.decorView.systemUiVisibility
+        val light = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = if (palette.isLight) old or light else old and light.inv()
+    }
+
+    private val isLandscape get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    /** One-handed on this side from now on, or full width again. Kept for this way of holding the phone. */
+    private fun useSide(side: Side) {
+        prefs.setSide(isLandscape, side)
+        closePanel()
+        view?.side = side
+        showHome()
+    }
+
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Another theme was chosen, or the phone went dark.
+        if (view != null && view?.palette !== Palette.of(this)) setInputView(onCreateInputView())
         val view = view ?: return
+        view.side = prefs.side(isLandscape)
+        view.heightPercent = prefs.height(isLandscape)
+        view.hideLetters = Fields.isPassword(info.inputType) && !speaksPasswords()
         view.enterIcon = enterIcon(info)
         feedback.vibrate = prefs.vibrate
         feedback.sound = prefs.sound
         view.previews = prefs.previews && !Fields.isPassword(info.inputType)
         startWords(info)
         // The same field restarting (an app changed its text) must not close the symbol page.
-        if (restarting) {
+        if (restarting && !isNew) {
             updateShift()
             return
         }
+        isNew = false
         closePanel()
         view.releaseAll()
         shift.reset()
         home = homeOf(info)
         view.layout = home
+        showSpace()
         updateShift()
         findPlugins()
+    }
+
+    /**
+     * Until Android 7 one setting for the whole phone said whether passwords may be spoken without
+     * headphones. Since then the screen reader decides, and has to be told everything.
+     */
+    @Suppress("DEPRECATION")
+    private fun speaksPasswords(): Boolean {
+        if (Build.VERSION.SDK_INT >= 26) return true
+        if (Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_SPEAK_PASSWORD, 0) != 0) return true
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        return audio.isWiredHeadsetOn || audio.isBluetoothA2dpOn
     }
 
     private fun homeOf(info: EditorInfo): KeyboardLayout {
@@ -140,7 +189,10 @@ class KeyboardService : InputMethodService() {
         val left = if (layout === Layouts.email) "@" else if (layout === Layouts.url) "/" else ","
         val emoji = plugins.emoji && layout === Layouts.letters && !Fields.isPassword(info.inputType)
         val more = plugins.languages.isNotEmpty()
-        return letterPages.getOrPut(listOf(alphabet, left, emoji, more)) { Layouts.letters(alphabet, left, emoji, more) }
+        val wide = view?.let { it.isTablet && it.side == Side.FULL } == true
+        return letterPages.getOrPut(listOf(alphabet, left, emoji, more, wide)) {
+            if (wide) Layouts.tablet(alphabet, left, emoji, more) else Layouts.letters(alphabet, left, emoji, more)
+        }
     }
 
     /** The bar is there for suggestions, and for the clipboard sign. */
@@ -184,12 +236,16 @@ class KeyboardService : InputMethodService() {
 
     /** Brings the letter page and the bar in line with the plugins and the language. */
     private fun showHome() {
-        view?.spaceLabel = if (plugins.languages.isEmpty()) "" else language?.alphabet?.name ?: "ID · EN"
+        showSpace()
         val info = currentInputEditorInfo ?: return
         val old = home
         home = homeOf(info)
         if (view?.layout === old) showPage(home)
         showBar(info)
+    }
+
+    private fun showSpace() {
+        view?.spaceLabel = if (plugins.languages.isEmpty()) "" else language?.alphabet?.name ?: "ID · EN"
     }
 
     private fun nextLanguage() {
@@ -477,7 +533,10 @@ class KeyboardService : InputMethodService() {
             return
         }
         showPage(Layouts.panel)
-        frame.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, view.panelHeight).apply { topMargin = view.seeThrough }
+        frame.layoutParams = FrameLayout.LayoutParams(view.keysWidth, view.panelHeight, Gravity.TOP or Gravity.LEFT).apply {
+            topMargin = view.seeThrough
+            leftMargin = view.keysLeft
+        }
         frame.visibility = View.VISIBLE
     }
 
@@ -508,14 +567,14 @@ class KeyboardService : InputMethodService() {
 
         override fun storage() = Plugins.storage(this@KeyboardService, plugin)
 
-        override fun color(which: Int) = getColorCompat(when (which) {
-            Api.COLOR_BACKGROUND -> R.color.bg
-            Api.COLOR_KEY -> R.color.panel2
-            Api.COLOR_PRESSED -> R.color.pressed
-            Api.COLOR_MUTED -> R.color.muted
-            Api.COLOR_ACCENT -> R.color.accent
-            else -> R.color.text
-        })
+        override fun color(which: Int): Int = (view?.palette ?: Palette.GOLD).run { when (which) {
+            Api.COLOR_BACKGROUND -> bg
+            Api.COLOR_KEY -> panel2
+            Api.COLOR_PRESSED -> pressed
+            Api.COLOR_MUTED -> muted
+            Api.COLOR_ACCENT -> accent
+            else -> text
+        } }
     }
 
     /** Moves the cursor one place per step, to the right when [steps] is positive. */
