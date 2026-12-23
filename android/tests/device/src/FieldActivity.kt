@@ -1,9 +1,11 @@
 package id.portablekeyboard.test
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 
@@ -26,5 +28,12 @@ class FieldActivity : Activity() {
             addView(field, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
         field.requestFocus()
+    }
+
+    /** Over the lock screen Android opens no keyboard by itself; somebody would tap the field. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked) return
+        field.postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field, 0) }, 500)
     }
 }
