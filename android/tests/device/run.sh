@@ -83,9 +83,9 @@ echo "ok    settings and language"
 $adb logcat -c || true
 run_suite() { $adb shell am instrument -w -e suite "$1" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1$2.txt"; }
 collect() { # the log and the pictures
-    $adb logcat -d > "$3/logcat.txt" || true
+    $adb logcat -d > "$out/logcat.txt" || true
     for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
-        $adb exec-out run-as "$TEST" cat "files/$name" > "$3/$name"
+        $adb exec-out run-as "$TEST" cat "files/$name" > "$out/$name"
     done
 }
 judge() { # fails when any suite did

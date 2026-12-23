@@ -92,6 +92,9 @@ ABC  <  space  >  ⏎
 | Suggestions | on |
 | Automatic correction | on |
 | Learn new words, and a button to clear them | on |
+| Theme: dark gold, dark, light, same as the phone | dark gold |
+| Height, upright and sideways: 80 to 130 percent | 100 percent |
+| One-handed, upright and sideways: off, left, right | off |
 | App language: phone, English, Indonesian | phone |
 
 A change applies the next time the keyboard opens. Settings open from the app and from Android's
@@ -116,21 +119,53 @@ The key follows the field: Go, Search, Send, Next, Done, Previous, or a new line
 
 ## Theme
 
-Dark-gold is the default and does not follow the system.
+Four choices: **dark gold** (the default), dark, light, or "same as the phone", which is light or
+dark. They colour the keyboard and the plugins' panels. The app's own screens stay dark gold.
 
-| Token | Value | Use |
-|---|---|---|
-| `bg` | `#1b1b1b` | keyboard background |
-| `panel` | `#2d2d2d` | function keys |
-| `panel2` | `#3a3a3a` | letter keys |
-| `pressed` | `#4a4a4a` | a pressed key |
-| `accent` | `#fed001` | Enter key, active Shift |
-| `on_accent` | `#1a1a00` | text on gold |
-| `text` | `#f2f2f2` | key labels |
-| `muted` | `#9a9a9a` | hints |
+| Token | Use | Dark gold | Dark | Light |
+|---|---|---|---|---|
+| `bg` | keyboard background | `#1b1b1b` | `#1f1f1f` | `#e4e6e9` |
+| `panel` | function keys | `#2d2d2d` | `#303030` | `#ccd0d5` |
+| `panel2` | letter keys | `#3a3a3a` | `#414141` | `#ffffff` |
+| `pressed` | a pressed key | `#4a4a4a` | `#555555` | `#b5bac1` |
+| `accent` | Enter key, active Shift | `#fed001` | `#8ab4f8` | `#1a5fb4` |
+| `on_accent` | text on the accent | `#1a1a00` | `#10243e` | `#ffffff` |
+| `text` | key labels | `#f2f2f2` | `#f0f0f0` | `#1f1f1f` |
+| `muted` | hints | `#a8a8a8` | `#b4b4b4` | `#5a5f66` |
+
+Text has a contrast of at least 4.5:1 against what it stands on; the checks measure it.
 
 ## Sizes
 
-- A row is 54 dp high in portrait and 40 dp in landscape.
+- A row is 54 dp high upright, 40 dp sideways and 60 dp on a tablet. Settings change that to 80 to 130 percent, separately for upright and sideways.
+- The app keeps at least 40 percent of the screen's height, also on small phones held sideways.
 - The system navigation bar never covers the keys.
 - In landscape the keyboard does not switch to full-screen editing.
+
+## One-handed
+
+- The keys use 80 percent of the width, at most 400 dp, on the left or the right.
+- Turned on in Settings, or by holding Enter for 700 ms. It is kept separately for upright and sideways.
+- Two buttons in the free space move the keys to the other side, and back to full width.
+
+## Tablets
+
+From 600 dp on the shorter side, the letter page follows Gboard's tablet page:
+
+```
+q w e r t y u i o p ⌫
+ a s d f g h j k l  ⏎
+⇧ z x c v b n m , . ⇧
+?123 /    space   - ?123
+```
+
+The emoji and language keys stand after `?123`. In e-mail and web address fields `/` is `@` or `/`.
+Symbol and number pages are the same as on a phone. One-handed mode uses the phone's page.
+
+## Screen readers
+
+- Every key, suggestion and button is an accessibility node of its own, with a name and its place on the screen.
+- The keys are marked as text entry keys. TalkBack then asks for the click when the finger **lifts**. The keyboard types nothing on its own while the keys are explored, so no letter comes twice.
+- The long-press alternatives are actions of their key, in TalkBack's actions menu.
+- Shift, page and language changes are announced.
+- **Passwords:** up to Android 7, letters are read as "dot" unless Android's "Speak passwords" is on or headphones are connected. From Android 8 on [Android asks keyboards](https://developer.android.com/reference/android/provider/Settings.Secure#ACCESSIBILITY_SPEAK_PASSWORD) to always give the full information, and the screen reader decides.
