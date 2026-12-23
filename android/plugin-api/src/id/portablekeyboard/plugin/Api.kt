@@ -14,9 +14,10 @@ import java.io.File
  *
  *   1  panels
  *   2  ClipboardListener, language plugins
+ *   3  SwipeReader
  */
 object Api {
-    const val VERSION = 2
+    const val VERSION = 3
     const val OLDEST = 1
 
     /** The service that marks a package as a plugin. It is never started. */
@@ -26,13 +27,16 @@ object Api {
     const val META_API = "id.portablekeyboard.plugin.api"
     const val META_KIND = "id.portablekeyboard.plugin.kind"
 
-    /** The full name of the [PanelFactory] class. */
+    /** The full name of the class to start with: a [PanelFactory] or a [SwipeReader]. */
     const val META_ENTRY = "id.portablekeyboard.plugin.entry"
 
     const val KIND_PANEL = "panel"
 
     /** Only assets: layout.txt and words.dict. No code of it is ever loaded. */
     const val KIND_LANGUAGE = "language"
+
+    /** A [SwipeReader]. Since 3. */
+    const val KIND_SWIPE = "swipe"
 
     /**
      * A folder in PanelHost.storage() for what must not stay. The keyboard deletes each file an hour
@@ -63,6 +67,27 @@ interface ClipboardListener {
      * running at the time. Never comes for text marked as sensitive.
      */
     fun copied(context: Context, host: PanelHost, text: String, time: Long)
+}
+
+/**
+ * Turns a swipe over the letters into words. Needs a constructor without arguments. Kept as long as
+ * the keyboard runs. Since 3.
+ *
+ * Places are counted in keys: 1 is the width of a letter key in x, and the height of a row in y.
+ */
+interface SwipeReader {
+    /**
+     * The words that may be meant, the best first, or none. Called on the main thread when the
+     * finger is lifted, and the word waits for it.
+     *
+     * [dictionaries] are the files in use (spec/SUGGESTIONS.md, "Dictionary file"); not to be
+     * changed. [learned] are the user's own words. [letters] are in lower case, with the middles of
+     * their keys in [keyX] and [keyY]. The finger went along [x] and [y].
+     */
+    fun read(
+        dictionaries: Array<ByteArray>, learned: Array<String>,
+        letters: CharArray, keyX: FloatArray, keyY: FloatArray, x: FloatArray, y: FloatArray,
+    ): Array<String>
 }
 
 /** What stands in place of the keys. The keyboard keeps the row with ABC, Space, Backspace and Enter. */

@@ -15,6 +15,12 @@ object Typing {
         return if (word.firstOrNull()?.isLetter() == true) word else ""
     }
 
+    /** Whether a new word needs a space after [before]. */
+    fun needsSpace(before: CharSequence): Boolean {
+        val last = before.lastOrNull() ?: return false
+        return last.isLetterOrDigit() || last in ".,!?:;)]}%"
+    }
+
     /** Signs that end a word and may correct it. */
     fun endsWord(text: String) = text.length == 1 && text[0] in ".,!?:;)"
 }

@@ -80,6 +80,7 @@ class TypingTest : Instrumentation() {
             "hand" -> hand()
             "locked" -> locked()
             "latency" -> latency()
+            "swipe" -> swipe()
             "guide", "guide-plugins", "guide-look" -> guide(suite, arguments!!.getString("lang")!! == "id")
             "small", "tablet", "tablet-landscape" -> screen(suite)
             "theme" -> theme(arguments!!.getString("name")!!, arguments!!.getString("color")!!)
@@ -239,6 +240,100 @@ class TypingTest : Instrumentation() {
         test("no clipboard sign for a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
             waitForPlugin(); type("a"); screenshot("clipboard-password"); expect("a")
         }
+    }
+
+    /** With the Swipe plugin installed. */
+    private fun swipe() {
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        val sentences = message or TYPE_TEXT_FLAG_CAP_SENTENCES
+        fun shown() = nodes().take(3).map { it.contentDescription.toString() }
+
+        test("swiping words", message) {
+            waitForPlugin(); type("saya "); SystemClock.sleep(1500) // the dictionaries are there
+            swipe("selamat", picture = "swipe"); expect("saya selamat")
+            SystemClock.sleep(600); screenshot("swipe-word") // the bar stays when the text has settled
+            if (shown()[1] != "selamat" && shown()[0] != "selamat") throw AssertionError("the bar shows ${shown()}")
+            swipe("pagi"); expect("saya selamat pagi")
+            type(" "); swipe("dunia"); expect("saya selamat pagi dunia")
+        }
+        test("taps and swipes together", message) {
+            waitForPlugin(); swipe("terima"); type("ka"); expect("terima ka")
+            swipe("kasih"); expect("terima ka kasih")
+            type(","); swipe("dunia"); type("."); expect("terima ka kasih, dunia.")
+        }
+        test("Backspace takes back the whole word", message) {
+            waitForPlugin(); swipe("selamat"); swipe("pagi"); tap(key(KeyType.BACKSPACE)); expect("selamat")
+            // Only the last one: after that Backspace is what it always is.
+            tap(key(KeyType.BACKSPACE)); expect("selama")
+        }
+        test("another word from the bar", message) {
+            waitForPlugin(); swipe("selamat"); expect("selamat"); SystemClock.sleep(300)
+            val other = shown().first { it != "selamat" }
+            suggestion(0); expect(other); suggestion(0); expect("selamat")
+            swipe("pagi"); expect("selamat pagi")
+        }
+        test("swiping with capitals", sentences) {
+            waitForPlugin(); SystemClock.sleep(300); swipe("selamat"); expect("Selamat"); swipe("pagi"); expect("Selamat pagi")
+            type("."); swipe("dunia"); expect("Selamat pagi. Dunia")
+        }
+        test("a tap before the swiping finger is lifted", message) {
+            waitForPlugin(); swipe("selamat", then = key("a")); expect("selamat a")
+        }
+        test("a learned word", message) {
+            waitForPlugin(); type("qzpk"); SystemClock.sleep(600); suggestion(0); expect("qzpk ")
+            SystemClock.sleep(300); swipe("qzpk"); expect("qzpk qzpk")
+        }
+        test("long presses still work", message) {
+            waitForPlugin(); slide(key("e"), key("r"), wait = 600); until("an accent") { text().length == 1 && text()[0] !in 'a'..'z' }
+        }
+        test("no swipes in a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
+            waitForPlugin(); swipe("selamat"); expect("t"); swipe("pagi"); expect("ti")
+        }
+        test("a word arrives in time", message) {
+            waitForPlugin(); swipe("saya"); expect("saya")
+            val times = ArrayList<Double>()
+            var arrived = 0L
+            runOnMainSync {
+                activity.field.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: Editable?) { arrived = System.nanoTime() }
+                })
+            }
+            for (word in "selamat pagi dunia hari ini kita belajar mengetik cepat dengan keyboard kecil yang ringan sekali".split(' ')) {
+                var lifted = 0L
+                arrived = 0
+                swipe(word) { lifted = System.nanoTime() }
+                until("a word") { arrived != 0L }
+                times.add((arrived - lifted) / 1e6)
+            }
+            times.sort()
+            report(String.format(Locale.ROOT, "measure swiped words: median %.1f ms, slowest %.1f ms (%d words): %s",
+                times[times.size / 2], times.last(), times.size, text()))
+            if (times[times.size / 2] > 150) throw AssertionError("too slow")
+        }
+    }
+
+    /** Slides over the letters of [word] like a finger. [then] is tapped by another one before this is lifted. */
+    private fun swipe(word: String, picture: String? = null, then: Key? = null, lift: () -> Unit = {}) {
+        val keys = word.map { key("$it") }
+        val start = SystemClock.uptimeMillis()
+        val first = keys[0]
+        send(start, MotionEvent.ACTION_DOWN, first)
+        for ((from, to) in keys.zipWithNext()) for (i in 1..5) {
+            SystemClock.sleep(8)
+            send(start, MotionEvent.ACTION_MOVE, first,
+                dx = x(from) + (x(to) - x(from)) * i / 5 - x(first), dy = y(from) + (y(to) - y(from)) * i / 5 - y(first))
+        }
+        picture?.let { screenshot(it) }
+        if (then != null) {
+            val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+            send(start, MotionEvent.ACTION_POINTER_DOWN or second, keys.last(), then)
+            send(start, MotionEvent.ACTION_POINTER_UP or second, keys.last(), then)
+        }
+        lift()
+        send(start, MotionEvent.ACTION_UP, keys.last())
+        SystemClock.sleep(150)
     }
 
     /** Everything a screen reader sees on the keyboard. */

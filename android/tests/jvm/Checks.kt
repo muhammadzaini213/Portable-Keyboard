@@ -16,11 +16,13 @@ import id.portablekeyboard.app.Plugins
 import id.portablekeyboard.app.plugin.clipboard.History
 import id.portablekeyboard.app.plugin.emoji.EmojiList
 import id.portablekeyboard.app.plugin.emoji.Recent
+import id.portablekeyboard.app.plugin.swipe.Swipe
 import id.portablekeyboard.plugin.Api
 import id.portablekeyboard.app.Shift
 import id.portablekeyboard.app.Suggester
 import id.portablekeyboard.app.Typing
 import java.io.File
+import java.util.Random
 
 private var failed = 0
 
@@ -168,7 +170,7 @@ private fun plugins() {
     check("another key is refused, whatever else is true", status(sameKey = false) == PluginStatus.OTHER_KEY &&
         status(sameKey = false, api = 0, crashed = true, off = true) == PluginStatus.OTHER_KEY)
     check("another plugin API is not loaded", status(api = Api.OLDEST - 1) == PluginStatus.OLD_PLUGIN && status(api = Api.OLDEST) == PluginStatus.ON &&
-        status(kind = "language") == PluginStatus.ON &&
+        status(kind = "language") == PluginStatus.ON && status(kind = "swipe") == PluginStatus.ON &&
         status(api = Api.VERSION + 1) == PluginStatus.OLD_KEYBOARD && status(kind = "new") == PluginStatus.OLD_KEYBOARD)
     check("a crashed or switched off plugin is off", status(crashed = true) == PluginStatus.CRASHED && status(off = true) == PluginStatus.OFF)
 
@@ -332,7 +334,65 @@ private fun kept() {
     folder.deleteRecursively()
 }
 
+/** A finger that slides over the letters of [word] on [page], and misses each by about [miss] keys. */
+private class Finger(page: KeyboardLayout) {
+    private val keys = page.rows.flatMapIndexed { row, keys ->
+        keys.filter { it.type == KeyType.TEXT && it.text[0].isLetter() }.map { Triple(it.text[0], it.x + it.width / 2, row + 0.5f) }
+    }
+    private val letters = CharArray(keys.size) { keys[it].first }
+    private val keyX = FloatArray(keys.size) { keys[it].second }
+    private val keyY = FloatArray(keys.size) { keys[it].third }
+    private val reader = Swipe()
+
+    fun swipe(word: String, dictionaries: Array<ByteArray>, learned: Array<String> = emptyArray(), miss: Double = 0.0, random: Random = Random(1)): List<String> {
+        val places = word.mapNotNull { c -> keys.find { it.first == c } }
+            .map { floatArrayOf(it.second + (random.nextGaussian() * miss).toFloat(), it.third + (random.nextGaussian() * miss).toFloat()) }
+        val way = places.zipWithNext().flatMap { (a, b) ->
+            val steps = 1 + (Math.hypot((b[0] - a[0]).toDouble(), (b[1] - a[1]).toDouble()) * 8).toInt()
+            (0 until steps).map { i -> FloatArray(2) { a[it] + (b[it] - a[it]) * i / steps } }
+        } + places.takeLast(1)
+        // A finger rounds its corners.
+        val round = way.indices.map { i ->
+            val near = minOf(2, i, way.size - 1 - i)
+            FloatArray(2) { axis -> (way.subList(i - near, i + near + 1).sumOf { it[axis].toDouble() } / (2 * near + 1)).toFloat() }
+        }
+        return reader.read(dictionaries, learned, letters, keyX, keyY, FloatArray(round.size) { round[it][0] }, FloatArray(round.size) { round[it][1] }).toList()
+    }
+}
+
+private fun swipes() {
+    val files = listOf("id", "en").map { File("build/assets/$it.dict").readBytes() }.toTypedArray()
+    val finger = Finger(Layouts.letters)
+    for (word in "selamat pagi dunia keyboard terima kasih because yang tidak hello tomorrow".split(' ')) {
+        val got = finger.swipe(word, files)
+        check("swipe $word" + if (got.firstOrNull() == word) "" else ", got $got", got.firstOrNull() == word)
+    }
+    check("swipe: marks and capitals come from the dictionary", finger.swipe("dont", files).first() == "don't" && "Jakarta" in finger.swipe("jakarta", files))
+    check("swipe: learned words", "qzpk" !in finger.swipe("qzpk", files) && finger.swipe("qzpk", files, arrayOf("lain", "qzpk")).first() == "qzpk")
+    check("swipe: offensive words are not offered", "anjing" !in finger.swipe("anjing", files))
+    check("swipe: a point is no word", finger.swipe("a", files).isEmpty() && finger.swipe("", files).isEmpty())
+    check("swipe: a file that is no dictionary", finger.swipe("yang", arrayOf(ByteArray(3), ByteArray(100))).isEmpty())
+    // Every fortieth of the usual words, with a finger that is rather careless.
+    for ((miss, first, three) in listOf(Triple(0.0, 85, 97), Triple(0.2, 80, 95))) {
+        val random = Random(7)
+        val words = listOf("id", "en").flatMap { name ->
+            File("../dictionaries/$name.txt").readLines().map { it.split(' ') }.filter { it[1].toInt() >= 90 && it[0].toSet().size > 2 }
+                .map { it[0] }.filter { word -> word.all { it in 'a'..'z' } }.filterIndexed { i, _ -> i % 40 == 0 }
+        }
+        val got = words.map { it to finger.swipe(it, files, miss = miss, random = random) }
+        val right = got.count { it.first == it.second.firstOrNull() } * 100 / words.size
+        val offered = got.count { it.first in it.second } * 100 / words.size
+        check("swipe: ${words.size} words, missed by $miss keys: $right% first, $offered% among three", right >= first && offered >= three)
+    }
+    val spanish = Finger(Layouts.letters(Alphabet.read(File("../plugins/spanish/assets/layout.txt").readLines())!!))
+    val words = arrayOf(File("../plugins/spanish/build/assets/words.dict").readBytes())
+    check("swipe: Spanish letters", spanish.swipe("mañana", words).first() == "mañana" && spanish.swipe("tambien", words).first() == "también")
+    check("swipe: a space before the next word", listOf("a", "1", "a.", "a,", "(a)").all { Typing.needsSpace(it) } &&
+        listOf("", "a ", "(", "\n", "\"", "@", "a-").none { Typing.needsSpace(it) })
+}
+
 fun main() {
+    swipes()
     kept()
     sizes()
     tablets()

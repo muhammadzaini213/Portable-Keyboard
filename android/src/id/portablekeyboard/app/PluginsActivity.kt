@@ -42,6 +42,7 @@ class PluginsActivity : Activity() {
         val known = listOf(
             Triple(Plugins.EMOJI, R.string.plugin_emoji, R.string.plugin_emoji_text),
             Triple(Plugins.CLIPBOARD, R.string.plugin_clipboard, R.string.plugin_clipboard_text),
+            Triple(Plugins.SWIPE, R.string.plugin_swipe, R.string.plugin_swipe_text),
             Triple(Plugins.SPANISH, R.string.plugin_spanish, R.string.plugin_spanish_text),
         )
         for ((name, title, text) in known) {

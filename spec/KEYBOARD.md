@@ -64,6 +64,7 @@ ABC  <  space  >  ⏎
 ## Touch
 
 - A letter is typed when the finger **lifts**, on the key under the finger at that moment.
+- With the Swipe plugin on, a finger that slides further than 0.8 of a key over the letters types a word instead ([PLUGINS.md](PLUGINS.md#swipe-plugin)).
 - **Fast typing:** when a second finger lands while the first is still down, the first key is typed at once. No letter is lost and the order is kept.
 - There are no dead gaps: a touch between two keys goes to the nearest one.
 - Backspace acts on touch down and repeats while held (first after 400 ms, then every 50 ms). It deletes the selection if there is one, and never half an emoji.

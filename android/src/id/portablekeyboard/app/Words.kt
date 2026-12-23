@@ -26,6 +26,13 @@ class Words(private val context: Context, private val show: (Suggestions) -> Uni
     /** Only used under its own lock: Space may ask from the main thread. */
     @Volatile private var suggester: Suggester? = null
 
+    /** The files that are searched, for the Swipe plugin. Null while they are read. */
+    @Volatile var files: Array<ByteArray>? = null
+        private set
+
+    /** The user's own words, as far as they may be seen now. */
+    fun learned(): Array<String> = (if (locked) nothing else store.learned).all()
+
     init {
         use(null)
     }
@@ -33,6 +40,7 @@ class Words(private val context: Context, private val show: (Suggestions) -> Uni
     /** Searches [language] from now on, or Indonesian and English. */
     fun use(language: Language?) {
         suggester = null
+        files = null
         background.post {
             val next = try {
                 if (language != null) listOf(Dictionary(language.words()))
@@ -41,6 +49,7 @@ class Words(private val context: Context, private val show: (Suggestions) -> Uni
                 null
             }
             suggester = next?.let { Suggester(it) }
+            files = next?.let { all -> Array(all.size) { all[it].data } }
         }
     }
 

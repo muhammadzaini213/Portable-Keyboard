@@ -54,6 +54,12 @@ class KeyboardService : InputMethodService() {
     /** Words whose correction was undone. They are not corrected again. */
     private val rejected = HashSet<String>()
 
+    /** The word that was just swiped, while the bar shows what else it may have been. */
+    private var swiped: Swiped? = null
+
+    /** [space]: one was put before it. [words]: what it may have been, this one included. */
+    private class Swiped(val word: String, val space: Boolean, val words: List<String>)
+
     private class Correction(val typed: String, val word: String, val end: String)
 
     private val readWord = Runnable { readWord() }
@@ -74,6 +80,7 @@ class KeyboardService : InputMethodService() {
     private data class Found(
         val emoji: Boolean = false,
         val clipboard: Boolean = false,
+        val swipe: Boolean = false,
         val languages: List<Language> = emptyList(),
     )
 
@@ -106,7 +113,7 @@ class KeyboardService : InputMethodService() {
         navigationBar(palette)
         val view = KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard, { key ->
             view?.let { feedback.press(it, key) }
-        }, ::onSuggestion, ::useSide, palette)
+        }, ::onSuggestion, ::useSide, ::onSwipe, palette)
         this.view = view
         isNew = true
         val frame = FrameLayout(this).apply {
@@ -168,6 +175,7 @@ class KeyboardService : InputMethodService() {
         view.layout = home
         showSpace()
         updateShift()
+        loader.recheck()
         findPlugins()
     }
 
@@ -202,7 +210,8 @@ class KeyboardService : InputMethodService() {
     private fun showBar(info: EditorInfo) {
         val view = view ?: return
         view.showClipboard = plugins.clipboard && !Fields.isPassword(info.inputType) && !isLocked
-        view.showBar = suggests || view.showClipboard
+        view.swiping = plugins.swipe && Fields.wantsSuggestions(info.inputType)
+        view.showBar = suggests || view.showClipboard || view.swiping
     }
 
     /** Plugins come and go while the keyboard runs. Looked up aside, so opening never waits. */
@@ -212,6 +221,7 @@ class KeyboardService : InputMethodService() {
             val found = Found(
                 emoji = on.any { it.packageName == Plugins.EMOJI && it.kind == Api.KIND_PANEL },
                 clipboard = on.any { it.packageName == Plugins.CLIPBOARD && it.kind == Api.KIND_PANEL },
+                swipe = on.any { it.packageName == Plugins.SWIPE && it.kind == Api.KIND_SWIPE },
                 languages = on.filter { it.packageName.startsWith(Plugins.LANGUAGE) && it.kind == Api.KIND_LANGUAGE }
                     .mapNotNull { readLanguages.getOrPut("${it.packageName}:${it.versionCode}") { Language.read(this, it) } },
             )
@@ -293,10 +303,8 @@ class KeyboardService : InputMethodService() {
         undo = null
         spaceAdded = false
         setWord("")
-        if (suggests) {
-            words.prepare()
-            main.post(readWord)
-        }
+        words.prepare()
+        if (suggests) main.post(readWord)
     }
 
     override fun onDestroy() {
@@ -305,6 +313,7 @@ class KeyboardService : InputMethodService() {
         background.shutdown()
         clipboard.removePrimaryClipChangedListener(onCopy)
         words.close()
+        loader.close()
         super.onDestroy()
     }
 
@@ -321,7 +330,7 @@ class KeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (suggests) {
+        if (suggests || swiped != null) {
             // Our own typing ends up here too. Look at the text only when it has settled.
             main.removeCallbacks(readWord)
             main.postDelayed(readWord, SETTLED_MS)
@@ -382,7 +391,9 @@ class KeyboardService : InputMethodService() {
         if (suggests && Typing.endsWord(text)) {
             finishWord(text)
         } else {
-            currentInputConnection?.commitText(text, 1)
+            // A swiped word is complete, so a letter begins the next one.
+            val space = text[0].isLetterOrDigit() && swiped?.let { endsWith(it.word) } == true
+            currentInputConnection?.commitText(if (space) " $text" else text, 1)
             undo = null
             spaceAdded = false
             lastKey = SystemClock.uptimeMillis()
@@ -419,6 +430,7 @@ class KeyboardService : InputMethodService() {
 
     private fun setWord(next: String) {
         word = next
+        swiped = null
         if (suggests) words.ask(next) else view?.suggestions = Suggestions.NONE
     }
 
@@ -431,7 +443,7 @@ class KeyboardService : InputMethodService() {
 
     /** Asks the app which word the cursor stands at: after a tap in the text, or its own changes. */
     private fun readWord() {
-        if (!suggests) return
+        if (!suggests && swiped == null) return
         val wait = lastKey + SETTLED_MS - SystemClock.uptimeMillis()
         if (wait > 0) {
             main.removeCallbacks(readWord)
@@ -439,7 +451,8 @@ class KeyboardService : InputMethodService() {
             return
         }
         val now = wordInText() ?: return
-        if (now != word) setWord(now)
+        if (now == swiped?.word) return
+        if (now != word || swiped != null) setWord(now)
     }
 
     /** The word that ends at the cursor in the app's text, or null when the app does not say. */
@@ -456,6 +469,7 @@ class KeyboardService : InputMethodService() {
         // From the app itself: it may have restarted the field in the middle of the word.
         val typed = if (suggests) wordInText() ?: "" else ""
         val addedSpace = spaceAdded
+        val asIs = swiped != null // picked from the dictionaries
         forgetWord()
         if (addedSpace && end != " " && input.getTextBeforeCursor(1, 0)?.toString() == " ") {
             // "word ," becomes "word,"
@@ -465,7 +479,7 @@ class KeyboardService : InputMethodService() {
             input.endBatchEdit()
             return
         }
-        val fix = if (corrects && typed.isNotEmpty() && typed.lowercase() !in rejected) correctionFor(typed) else null
+        val fix = if (corrects && !asIs && typed.isNotEmpty() && typed.lowercase() !in rejected) correctionFor(typed) else null
         if (fix != null) {
             replace(typed.length, fix + end)
             undo = Correction(typed, fix, end)
@@ -500,6 +514,12 @@ class KeyboardService : InputMethodService() {
     }
 
     private fun backspace() {
+        val wrong = swiped
+        if (wrong != null && endsWith(wrong.word)) {
+            currentInputConnection?.deleteSurroundingText(wrong.word.length + if (wrong.space) 1 else 0, 0)
+            forgetWord()
+            return
+        }
         val last = undo
         undo = null
         spaceAdded = false
@@ -525,6 +545,13 @@ class KeyboardService : InputMethodService() {
         }
         val result = view?.suggestions ?: return
         val chosen = result.shown.getOrNull(index)?.takeIf { it.isNotEmpty() } ?: return
+        swiped?.let { old ->
+            if (chosen != old.word && endsWith(old.word)) {
+                replace(old.word.length, chosen)
+                showSwiped(Swiped(chosen, old.space, old.words))
+            }
+            return
+        }
         if (result.typed != word || wordInText() != word) {
             readWord()
             return
@@ -540,6 +567,53 @@ class KeyboardService : InputMethodService() {
         spaceAdded = true
         shift.typed()
         updateShift()
+    }
+
+    // --- Swipes -------------------------------------------------------------
+
+    /** Types the word of a swipe. False when there is none. */
+    private fun onSwipe(swipe: KeyboardView.Swipe): Boolean {
+        val input = currentInputConnection ?: return false
+        val files = words.files ?: return false
+        var found = emptyArray<String>()
+        val worked = loader.swipe(Plugins.SWIPE) {
+            found = it.read(files, words.learned(), swipe.letters, swipe.keyX, swipe.keyY, swipe.x, swipe.y)
+        }
+        if (!worked) {
+            usePlugins(plugins.copy(swipe = false))
+            Toast.makeText(this, R.string.plugin_failed, Toast.LENGTH_LONG).show()
+        }
+        if (found.isEmpty()) return false
+        // Letters typed before belong to another word.
+        if (word.isNotEmpty()) finishWord(" ")
+        input.beginBatchEdit()
+        val space = Typing.needsSpace(input.getTextBeforeCursor(1, 0) ?: "")
+        if (space) {
+            input.commitText(" ", 1)
+            updateShift() // after "." the space makes it a new sentence
+        }
+        val shown = found.map {
+            when (shift.state) {
+                Shift.State.OFF -> it
+                Shift.State.ONCE -> it.replaceFirstChar { c -> c.uppercaseChar() }
+                Shift.State.LOCKED -> it.uppercase()
+            }
+        }.distinct()
+        input.commitText(shown[0], 1)
+        input.endBatchEdit()
+        forgetWord()
+        showSwiped(Swiped(shown[0], space, shown))
+        shift.typed()
+        updateShift()
+        return true
+    }
+
+    /** The word in the middle of the bar, what else it may have been beside it. */
+    private fun showSwiped(now: Swiped) {
+        swiped = now
+        lastKey = SystemClock.uptimeMillis()
+        val others = now.words - now.word
+        view?.suggestions = Suggestions(now.word, listOf(others.getOrElse(0) { "" }, now.word, others.getOrElse(1) { "" }), null)
     }
 
     // --- Plugin panels ------------------------------------------------------

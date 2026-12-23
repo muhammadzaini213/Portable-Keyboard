@@ -51,7 +51,7 @@
 
 **Old phones too:** Android 5.0 and newer.
 
-**Extras are plugins:** install only what gets used. Emoji, clipboard history and Spanish are separate APKs of 40 to 170 KB. A plugin that crashes is switched off, and the keyboard goes on.
+**Extras are plugins:** install only what gets used. Emoji, clipboard history, swipe typing and Spanish are separate APKs of 17 to 170 KB. A plugin that crashes is switched off, and the keyboard goes on.
 
 ## Download
 
@@ -61,6 +61,7 @@ Extras are on the same page. They have no icon of their own and show up the next
 
 - `PortableKeyboard-Emoji.apk`: an emoji key next to the space bar.
 - `PortableKeyboard-Clipboard.apk`: a clipboard sign above the keys, with what was copied in the last hour.
+- `PortableKeyboard-Swipe.apk`: type a word by sliding over its letters.
 - `PortableKeyboard-Spanish.apk`: a globe key that changes to Spanish and back.
 
 1. Install the APK and open **Portable Keyboard**.
@@ -147,7 +148,8 @@ Portable-Keyboard/
 │   ├── build-plugin.sh              # builds one plugin APK
 │   ├── clipboard/                   # the Clipboard plugin
 │   ├── emoji/                       # the Emoji plugin
-│   └── spanish/                     # Spanish: a layout and a word list, no code
+│   ├── spanish/                     # Spanish: a layout and a word list, no code
+│   └── swipe/                       # the Swipe plugin
 ├── spec/                            # roadmap, keyboard, suggestions, plugins
 ├── scripts/
 │   ├── version.py                   # bump / check the version

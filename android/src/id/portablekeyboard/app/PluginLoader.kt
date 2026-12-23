@@ -2,12 +2,15 @@ package id.portablekeyboard.app
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.HandlerThread
 import dalvik.system.PathClassLoader
 import id.portablekeyboard.plugin.Api
 import id.portablekeyboard.plugin.ClipboardListener
 import id.portablekeyboard.plugin.Panel
 import id.portablekeyboard.plugin.PanelFactory
 import id.portablekeyboard.plugin.PanelHost
+import id.portablekeyboard.plugin.SwipeReader
 import java.util.Locale
 
 /** Runs plugin code inside the keyboard, and switches a plugin off when it fails. */
@@ -15,7 +18,7 @@ class PluginLoader(private val context: Context) {
     private val prefs = Prefs(context)
     private val plugins = Plugins(context)
 
-    private class Loaded(val plugin: InstalledPlugin, val factory: PanelFactory, val context: Context)
+    private class Loaded(val plugin: InstalledPlugin, val entry: Any, val context: Context)
     private val loaded = HashMap<String, Loaded>()
 
     /**
@@ -27,7 +30,7 @@ class PluginLoader(private val context: Context) {
         val plugin = plugins.find(packageName)?.takeIf { it.status == PluginStatus.ON } ?: return false
         return run(plugin) {
             val ready = ready(plugin)
-            show(ready.factory.create(ready.context, host))
+            show((ready.entry as PanelFactory).create(ready.context, host))
         }
     }
 
@@ -36,8 +39,22 @@ class PluginLoader(private val context: Context) {
         val plugin = plugins.find(packageName)?.takeIf { it.status == PluginStatus.ON } ?: return false
         return run(plugin) {
             val ready = ready(plugin)
-            (ready.factory as ClipboardListener).copied(ready.context, host, text, time)
+            (ready.entry as ClipboardListener).copied(ready.context, host, text, time)
         }
+    }
+
+    /** The Swipe plugin, once it was checked for the field that is open. */
+    private var swipe: Loaded? = null
+
+    /** Another field opened: check the plugin again before its code runs. */
+    fun recheck() { swipe = null }
+
+    /** Lets [packageName] read a swipe. False as in [open]. */
+    fun swipe(packageName: String, call: (SwipeReader) -> Unit): Boolean {
+        val plugin = swipe?.plugin ?: plugins.find(packageName)?.takeIf { it.status == PluginStatus.ON } ?: return false
+        return run(plugin, often = true) {
+            call((swipe ?: ready(plugin).also { swipe = it }).entry as SwipeReader)
+        }.also { if (!it) swipe = null }
     }
 
     private fun ready(plugin: InstalledPlugin): Loaded =
@@ -49,9 +66,20 @@ class PluginLoader(private val context: Context) {
         run(plugin) { panel.closed() }
     }
 
-    /** Calls plugin code. The marker survives if Android has to kill the keyboard meanwhile. */
-    private fun run(plugin: InstalledPlugin, call: () -> Unit): Boolean {
-        prefs.calling = "${plugin.packageName}:${plugin.versionCode}"
+    /** Writes the marker of a call that takes too long. */
+    private val watch = lazy { Handler(HandlerThread("plugins").apply { start() }.looper) }
+
+    fun close() {
+        if (watch.isInitialized()) watch.value.looper.quitSafely()
+    }
+
+    /**
+     * Calls plugin code. The marker survives if Android has to kill the keyboard meanwhile.
+     * [often]: writing takes longer than the call itself, so only a call that hangs is marked.
+     */
+    private fun run(plugin: InstalledPlugin, often: Boolean = false, call: () -> Unit): Boolean {
+        val marker = Marker("${plugin.packageName}:${plugin.versionCode}")
+        if (often) watch.value.postDelayed(marker, HANGS_MS) else marker.run()
         return try {
             call()
             true
@@ -60,13 +88,30 @@ class PluginLoader(private val context: Context) {
             loaded.remove(plugin.packageName)
             false
         } finally {
-            prefs.calling = ""
+            if (often) watch.value.removeCallbacks(marker)
+            marker.remove()
+        }
+    }
+
+    private inner class Marker(private val name: String) : Runnable {
+        private var written = false
+        private var over = false
+
+        @Synchronized override fun run() {
+            if (over) return
+            prefs.calling = name
+            written = true
+        }
+
+        @Synchronized fun remove() {
+            over = true
+            if (written) prefs.calling = ""
         }
     }
 
     private fun load(plugin: InstalledPlugin): Loaded {
         val loader = PathClassLoader(plugin.apk, OnlyApi(context.classLoader))
-        val factory = loader.loadClass(plugin.entry).getDeclaredConstructor().newInstance() as PanelFactory
+        val entry = loader.loadClass(plugin.entry).getDeclaredConstructor().newInstance()
         PluginGuard.loaded[plugin.packageName] = plugin.versionCode
         var resources = context.createPackageContext(plugin.packageName, 0)
         if (prefs.language.isNotEmpty()) {
@@ -74,7 +119,11 @@ class PluginLoader(private val context: Context) {
             configuration.setLocale(Locale(prefs.language))
             resources = resources.createConfigurationContext(configuration)
         }
-        return Loaded(plugin, factory, resources)
+        return Loaded(plugin, entry, resources)
+    }
+
+    private companion object {
+        const val HANGS_MS = 1000L
     }
 
     /**

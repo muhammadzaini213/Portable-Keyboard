@@ -12,6 +12,8 @@ class Learned {
     @Synchronized fun startingWith(prefix: String): List<String> =
         words.entries.filter { it.key.startsWith(prefix) }.map { it.value }.takeLast(3)
 
+    @Synchronized fun all(): Array<String> = words.values.toTypedArray()
+
     /** A finished word that is in no dictionary. True when it is learned now. */
     @Synchronized fun typed(word: String): Boolean {
         val key = word.lowercase()

@@ -25,6 +25,7 @@ class KeyboardView(
     private val onPress: (KeyType) -> Unit,
     private val onSuggestion: (Int) -> Unit,
     private val onSide: (Side) -> Unit,
+    private val onSwipe: (Swipe) -> Boolean,
     val palette: Palette = Palette.GOLD,
 ) : View(context) {
 
@@ -35,7 +36,30 @@ class KeyboardView(
         /** Where the last cursor step was made, while sliding on the space bar. */
         var cursorX = x
         var movesCursor = false
+
+        /** Where it went since it touched a letter, or null when it cannot become a swipe. */
+        var trail: Trail? = null
+        var swipes = false
     }
+
+    /** Places in units and rows. */
+    private class Trail {
+        var x = FloatArray(64)
+        var y = FloatArray(64)
+        var size = 0
+
+        fun add(atX: Float, atY: Float) {
+            if (size == x.size) {
+                x = x.copyOf(2 * size)
+                y = y.copyOf(2 * size)
+            }
+            x[size] = atX
+            y[size++] = atY
+        }
+    }
+
+    /** A finished swipe and the letters it went over, as SwipeReader wants them. */
+    class Swipe(val letters: CharArray, val keyX: FloatArray, val keyY: FloatArray, val x: FloatArray, val y: FloatArray)
 
     /** The open row of alternatives: [items] side by side from [left], in units. */
     private class Popup(val finger: Finger, val items: List<String>, val left: Float, val row: Int) {
@@ -82,6 +106,9 @@ class KeyboardView(
         set(value) {
             if (field != value) { field = value; invalidate() }
         }
+
+    /** Sliding over the letters types a word: the Swipe plugin is on and may be used here. */
+    var swiping = false
 
     var suggestions = Suggestions.NONE
         set(value) {
@@ -294,6 +321,7 @@ class KeyboardView(
         // Fast typing: the finger that is still down types first, so no letter is lost.
         for (i in 0 until fingers.size()) {
             val finger = fingers.valueAt(i)
+            if (finger.swipes) endSwipe(finger)
             val key = finger.key ?: continue
             finger.key = null
             if (key.typesOnLift) type(finger, key)
@@ -305,6 +333,9 @@ class KeyboardView(
         val key = keyAt(event, index)
         val finger = Finger(key, units(event.getX(index) - keysLeft))
         fingers.put(event.getPointerId(index), finger)
+        if (swiping && layout.hasLetters && key.isLetter) {
+            finger.trail = Trail().apply { add(finger.x, rowAt(event.getY(index))) }
+        }
         hold(finger)
         onPress(key.type)
         if (!key.typesOnLift) {
@@ -319,6 +350,7 @@ class KeyboardView(
 
     private fun move(event: MotionEvent, index: Int) {
         val finger = fingers.get(event.getPointerId(index)) ?: return
+        if (swipe(finger, event, index)) return
         val old = finger.key ?: return
         finger.x = units(event.getX(index) - keysLeft)
         popup?.let {
@@ -347,11 +379,59 @@ class KeyboardView(
         val finger = fingers.get(id)
         val key = finger?.key
         fingers.remove(id)
+        if (finger?.swipes == true) endSwipe(finger)
         if (key != null) {
             if (key.typesOnLift) type(finger, key) else stopRepeat()
         }
         if (held === finger) hold(null)
         invalidate()
+    }
+
+    private val Key.isLetter get() = type == KeyType.TEXT && text[0].isLetter()
+
+    private fun rowAt(y: Float) = (y - overhang) / (height - overhang) * layout.rows.size
+
+    /** Follows [finger] over the letters. True once it is a swipe and no longer a key press. */
+    private fun swipe(finger: Finger, event: MotionEvent, index: Int): Boolean {
+        val trail = finger.trail ?: return false
+        // Pressed for its alternatives, or typed early because the next finger came.
+        if (!finger.swipes && (finger.key == null || popup?.finger === finger)) return false
+        for (i in 0 until event.historySize) {
+            trail.add(units(event.getHistoricalX(index, i) - keysLeft), rowAt(event.getHistoricalY(index, i)))
+        }
+        val x = units(event.getX(index) - keysLeft)
+        val y = rowAt(event.getY(index))
+        trail.add(x, y)
+        if (!finger.swipes) {
+            val across = (x - trail.x[0]) / letterWidth
+            val down = y - trail.y[0]
+            if (across * across + down * down < SWIPE_FROM * SWIPE_FROM) return false
+            finger.swipes = true
+            finger.key = null
+            hold(null)
+        }
+        invalidate()
+        return true
+    }
+
+    private val letterWidth get() = layout.rows[layout.firstRow][0].width
+
+    private fun endSwipe(finger: Finger) {
+        val trail = finger.trail ?: return
+        finger.swipes = false
+        finger.trail = null
+        val keys = layout.rows.flatten().filter { it.isLetter }
+        val width = letterWidth
+        val swipe = Swipe(
+            CharArray(keys.size) { keys[it].text[0] },
+            FloatArray(keys.size) { (keys[it].x + keys[it].width / 2) / width },
+            FloatArray(keys.size) { layout.rowOf(keys[it]) + 0.5f },
+            FloatArray(trail.size) { trail.x[it] / width }, trail.y.copyOf(trail.size),
+        )
+        if (onSwipe(swipe)) return
+        // No word: as without the plugin, the key where the finger was lifted.
+        val key = layout.keyAt(trail.x[trail.size - 1], trail.y[trail.size - 1])
+        if (key.typesOnLift) onKey(key)
     }
 
     /** True while [finger] moves the cursor instead of pressing the space bar. */
@@ -441,7 +521,11 @@ class KeyboardView(
 
     /** Forgets every finger without typing. */
     fun releaseAll() {
-        for (i in 0 until fingers.size()) fingers.valueAt(i).key = null
+        for (i in 0 until fingers.size()) fingers.valueAt(i).run {
+            key = null
+            swipes = false
+            trail = null
+        }
         hold(null)
         stopRepeat()
         invalidate()
@@ -586,7 +670,23 @@ class KeyboardView(
                 if (key.type == KeyType.TEXT) drawPreview(canvas, key, unit, rowHeight)
             }
         }
+        for (i in 0 until fingers.size()) fingers.valueAt(i).run { if (swipes) trail?.let { drawTrail(canvas, it, unit, rowHeight) } }
         canvas.restore()
+    }
+
+    /** The end of the way the finger went, thinner towards its beginning. */
+    private fun drawTrail(canvas: Canvas, trail: Trail, unit: Float, rowHeight: Float) {
+        val from = Math.max(1, trail.size - TRAIL_POINTS)
+        iconPaint.color = palette.accent
+        iconPaint.style = Paint.Style.STROKE
+        for (i in from until trail.size) {
+            iconPaint.strokeWidth = (1 + 4f * (i - from + 1) / (trail.size - from)) * density
+            canvas.drawLine(
+                trail.x[i - 1] * unit, overhang + trail.y[i - 1] * rowHeight,
+                trail.x[i] * unit, overhang + trail.y[i] * rowHeight, iconPaint,
+            )
+        }
+        iconPaint.strokeWidth = 2 * density
     }
 
     private fun drawSideButtons(canvas: Canvas) {
@@ -830,6 +930,10 @@ class KeyboardView(
         private const val KEYS = 1000
         private const val SIDES = 9000
         private const val CURSOR_STEP_DP = 9f
+
+        /** How far a finger slides before it is a swipe, in keys. A sloppy tap stays below. */
+        private const val SWIPE_FROM = 0.8f
+        private const val TRAIL_POINTS = 60
         private const val LONG_PRESS_MS = 350L
         private const val LONG_ENTER_MS = 700L // a slow press must still send the message
         private const val REPEAT_DELAY_MS = 400L
