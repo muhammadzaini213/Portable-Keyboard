@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.util.SparseArray
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 
 /** Draws the keys and turns touches into key presses (spec/KEYBOARD.md, "Touch"). */
 @SuppressLint("ViewConstructor")
@@ -446,7 +447,23 @@ class KeyboardView(
         invalidate()
     }
 
+    /** Screen readers remember where the keys are, so they are told when the keyboard has moved or changed its size. */
+    private val onPlaced = ViewTreeObserver.OnGlobalLayoutListener {
+        val now = IntArray(2).also { getLocationOnScreen(it) } + intArrayOf(seeThrough, height, keysLeft, keysWidth)
+        if (!now.contentEquals(placed)) {
+            placed = now
+            access.changed()
+        }
+    }
+    private var placed = IntArray(0)
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalLayoutListener(onPlaced)
+    }
+
     override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalLayoutListener(onPlaced)
         releaseAll()
         fingers.clear()
         super.onDetachedFromWindow()
