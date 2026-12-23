@@ -16,11 +16,12 @@
 ## Preview
 
 <p align="center">
-  <img src="docs/preview-letters.png" alt="Suggestions for a mistyped word above the letters" width="48%">
-  <img src="docs/preview-long-press.png" alt="Alternatives of the letter e above the keys" width="48%">
+  <img src="docs/preview-letters.png" alt="Suggestions for a mistyped word above the letters" width="32%">
+  <img src="docs/preview-long-press.png" alt="Alternatives of the letter e above the keys" width="32%">
+  <img src="docs/preview-emoji.png" alt="The emoji panel in place of the keys" width="32%">
 </p>
 
-> Suggestions (left) and a long press (right) on Android 14, in gold `#fed001` and dark `#1b1b1b`.
+> Suggestions, a long press, and the Emoji plugin on Android 14, in gold `#fed001` and dark `#1b1b1b`.
 
 ## Features
 
