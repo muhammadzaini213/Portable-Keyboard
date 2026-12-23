@@ -11,7 +11,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2d2d2d?style=for-the-badge&logo=kotlin&logoColor=fed001)](#installation)
 [![License](https://img.shields.io/badge/License-GPL--3.0-fed001?style=for-the-badge&logo=gnu&logoColor=1a1a00)](LICENSE)
 
-> In development. The first release will be `v0.1.0` — see the [roadmap](spec/ROADMAP.md).
+> Early version: letters, numbers and basic symbols work. Suggestions, settings and plugins are on the [roadmap](spec/ROADMAP.md).
 
 ## Features
 
@@ -28,6 +28,16 @@
 **Old phones too:** Android 5.0 and newer.
 
 **Extras are plugins (planned):** emoji, clipboard history and more languages come as separate APKs — install only what gets used.
+
+## Download
+
+Get `PortableKeyboard.apk` from [GitHub Releases](https://github.com/muhammadzaini213/Portable-Keyboard/releases/latest) or the [project site](https://muhammadzaini213.github.io/Portable-Keyboard/#download). Android 5.0 or newer.
+
+1. Install the APK and open **Portable Keyboard**.
+2. **Turn it on** in Android's keyboard list.
+3. **Choose it** as the current keyboard.
+
+> Android warns that a keyboard can collect what is typed. It shows this for every keyboard; this one has no internet permission to send anything with.
 
 ## Roadmap
 
@@ -63,6 +73,30 @@ Format `vMAJOR.MINOR.PATCH+BUILD_COUNT` — for example `v1.4.2+37`. `VERSION` i
 python3 scripts/version.py bump build    # 1. or major, minor, patch
 python3 scripts/version.py check         # 2. every manifest matches VERSION
 python3 scripts/version.py tag           # 3. prints the tag
+```
+
+## Project structure
+
+```
+Portable-Keyboard/
+├── android/
+│   ├── AndroidManifest.xml          # id.portablekeyboard.app, no permissions
+│   ├── build.sh                     # Gradle-free build: aapt2 → kotlinc → R8 → apksigner
+│   ├── res/                         # EN (values) + ID (values-in), colours, input method
+│   ├── src/id/portablekeyboard/app/
+│   │   ├── KeyboardService.kt       # the input method: types into the app
+│   │   ├── KeyboardView.kt          # draws the keys, turns touches into key presses
+│   │   ├── Layouts.kt               # letter and symbol pages
+│   │   ├── Shift.kt                 # once, locked, off, automatic capitals
+│   │   └── SetupActivity.kt         # turn on, choose, try
+│   └── tests/
+│       ├── jvm/                     # checks without a phone
+│       └── device/                  # types with the real keyboard in an emulator (CI)
+├── docs/                            # GitHub Pages site
+├── spec/                            # roadmap, keyboard, suggestions, plugins
+├── scripts/version.py               # bump / check the version
+├── VERSION                          # MAJOR.MINOR.PATCH+BUILD_COUNT
+└── mise.toml                        # Java, Kotlin
 ```
 
 ## License

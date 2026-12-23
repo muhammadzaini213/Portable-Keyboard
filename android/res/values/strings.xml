@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Portable Keyboard</string>
-    <string name="setup_intro">A small keyboard that works offline.</string>
     <string name="subtype_latin">Indonesian and English</string>
+
+    <string name="setup_intro">A small keyboard that works offline.</string>
+    <string name="setup_enable">1. Turn it on</string>
+    <string name="setup_enable_text">Switch on Portable Keyboard in Android\'s list. Android shows the same warning for every keyboard you add.</string>
+    <string name="setup_enable_button">Open keyboard list</string>
+    <string name="setup_choose">2. Choose it</string>
+    <string name="setup_choose_text">Pick Portable Keyboard as the keyboard to type with.</string>
+    <string name="setup_choose_button">Choose keyboard</string>
+    <string name="setup_done">✓ Done</string>
+    <string name="setup_try">3. Try it</string>
+    <string name="setup_try_hint">Type something here</string>
+    <string name="setup_privacy">Portable Keyboard has no internet permission. What you type stays on this phone.</string>
+    <string name="setup_no_settings">This phone has no keyboard list. Look for it in Settings, under Language and input.</string>
 </resources>
