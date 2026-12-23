@@ -19,7 +19,11 @@
 
 **Familiar:** the keys sit where other Android keyboards put them.
 
-**Small:** plain Kotlin with framework views — no AndroidX, no Gradle.
+**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 40 KB.
+
+**Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
+
+**Follows the field:** capitals at the start of a sentence, numbers first in number fields, and an Enter key that searches, sends or moves on.
 
 **Old phones too:** Android 5.0 and newer.
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An ordinary app with text fields, and a test that types into them with the real keyboard. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="id.portablekeyboard.test">
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
+    <application android:label="Keyboard test" android:debuggable="true"
+        android:theme="@android:style/Theme.Material.Light">
+        <activity android:name=".FieldActivity" android:exported="true"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+    </application>
+    <instrumentation android:name=".TypingTest"
+        android:targetPackage="id.portablekeyboard.test" />
+</manifest>

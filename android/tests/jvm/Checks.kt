@@ -1,0 +1,58 @@
+import id.portablekeyboard.app.KeyType
+import id.portablekeyboard.app.KeyboardLayout
+import id.portablekeyboard.app.Layouts
+import id.portablekeyboard.app.Shift
+
+private var failed = 0
+
+private fun check(what: String, ok: Boolean) {
+    println((if (ok) "ok    " else "FAIL  ") + what)
+    if (!ok) failed++
+}
+
+private fun layouts() {
+    for ((name, layout) in listOf("letters" to Layouts.letters, "symbols" to Layouts.symbols)) {
+        check("$name: rows have no gaps inside and fit the width", layout.rows.all { row ->
+            row.zipWithNext().all { (a, b) -> Math.abs(a.right - b.x) < 0.001f } &&
+                row.first().x >= 0f && row.last().right <= KeyboardLayout.COLUMNS + 0.001f
+        })
+        check("$name: the middle of every key finds that key", layout.rows.withIndex().all { (y, row) ->
+            row.all { layout.keyAt(it.x + it.width / 2, y + 0.5f) === it }
+        })
+        check("$name: has Backspace, Space and Enter",
+            listOf(KeyType.BACKSPACE, KeyType.SPACE, KeyType.ENTER).all { layout.find(it) != null })
+    }
+    check("the edge next to a belongs to a", Layouts.letters.keyAt(0f, 1.5f).text == "a")
+    check("the edge next to l belongs to l", Layouts.letters.keyAt(9.99f, 1.5f).text == "l")
+    check("touches outside find a key", Layouts.letters.keyAt(-3f, -1f).text == "q" &&
+        Layouts.letters.keyAt(99f, 99f).type == KeyType.ENTER)
+    check("every letter is there", ('a'..'z').all { Layouts.letters.find(it.toString()) != null })
+}
+
+private fun shift() {
+    fun after(what: String, want: Shift.State, steps: Shift.() -> Unit) =
+        check("shift: $what", Shift().apply(steps).state == want)
+
+    after("one tap is once", Shift.State.ONCE) { tap(0) }
+    after("once ends after a letter", Shift.State.OFF) { tap(0); typed() }
+    after("a double tap locks", Shift.State.LOCKED) { tap(0); tap(300) }
+    after("two slow taps are off", Shift.State.OFF) { tap(0); tap(301) }
+    after("a lock stays after letters", Shift.State.LOCKED) { tap(0); tap(100); typed(); typed() }
+    after("a tap unlocks", Shift.State.OFF) { tap(0); tap(100); tap(5000) }
+    after("a letter between two taps is no double tap", Shift.State.ONCE) { tap(0); typed(); tap(100) }
+    after("automatic capital", Shift.State.ONCE) { auto(true) }
+    after("automatic capital goes away again", Shift.State.OFF) { auto(true); auto(false) }
+    after("switched off by hand stays off", Shift.State.OFF) { auto(true); tap(0); auto(true) }
+    after("switched on by hand stays on", Shift.State.ONCE) { tap(0); auto(false) }
+    after("a double tap locks from an automatic capital", Shift.State.LOCKED) { auto(true); tap(0); tap(100) }
+    after("automatic capitals never unlock", Shift.State.LOCKED) { tap(0); tap(100); auto(false) }
+}
+
+fun main() {
+    layouts()
+    shift()
+    if (failed > 0) {
+        println("$failed failed")
+        System.exit(1)
+    }
+}

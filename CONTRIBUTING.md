@@ -28,6 +28,7 @@ Every issue and pull request gets at least one of each:
 | Part | Path | Language |
 |---|---|---|
 | Keyboard app | `android/` | Kotlin, framework views only, no Gradle, API 21+ |
+| Checks | `android/tests/` | Kotlin: `jvm/` on the computer, `device/` in an emulator |
 | Website | `docs/index.html` | one static HTML file (GitHub Pages) |
 | Specification | `spec/` | Markdown |
 | Versioning | `VERSION`, `scripts/version.py` | Python 3, standard library |
@@ -37,7 +38,10 @@ Every issue and pull request gets at least one of each:
 ```bash
 mise install                 # JDK 21 and Kotlin 2.5 from mise.toml
 cd android && ./build.sh     # needs the Android SDK, build-tools 34 + platform 34, in ANDROID_HOME
+tests/jvm/run.sh             # layouts and Shift, no phone needed
 ```
+
+GitHub Actions also types with the real keyboard in emulators of Android 5.0 and 14 ([`android/tests/device/`](android/tests/device/)) and keeps screenshots of each run.
 
 ## Guidelines
 
