@@ -14,7 +14,7 @@ private fun check(what: String, ok: Boolean) {
 
 private fun layouts() {
     for ((name, layout) in listOf("letters" to Layouts.letters, "symbols" to Layouts.symbols, "more symbols" to Layouts.moreSymbols,
-        "e-mail" to Layouts.email, "url" to Layouts.url, "number" to Layouts.number, "phone" to Layouts.phone, "date" to Layouts.date)) {
+        "e-mail" to Layouts.email, "url" to Layouts.url, "number" to Layouts.number, "numpad" to Layouts.numpad, "phone" to Layouts.phone, "date" to Layouts.date)) {
         check("$name: rows have no gaps inside and fit the width", layout.rows.all { row ->
             row.zipWithNext().all { (a, b) -> Math.abs(a.right - b.x) < 0.001f } &&
                 row.first().x >= 0f && row.last().right <= KeyboardLayout.COLUMNS + 0.001f
@@ -33,7 +33,7 @@ private fun layouts() {
         it.isNotEmpty() && it.length <= KeyboardLayout.COLUMNS && it.toSet().size == it.length
     })
     check("every key with alternatives exists", Layouts.alternatives.keys.all { text ->
-        listOf(Layouts.letters, Layouts.symbols, Layouts.moreSymbols).any { it.find(text) != null }
+        listOf(Layouts.letters, Layouts.symbols, Layouts.moreSymbols, Layouts.numpad).any { it.find(text) != null }
     })
     check("every letter is there", ('a'..'z').all { Layouts.letters.find(it.toString()) != null })
 }

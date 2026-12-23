@@ -96,6 +96,7 @@ class KeyboardService : InputMethodService() {
             }
             KeyType.SYMBOLS -> showPage(Layouts.symbols)
             KeyType.MORE_SYMBOLS -> showPage(Layouts.moreSymbols)
+            KeyType.NUMPAD -> showPage(Layouts.numpad)
             KeyType.LETTERS -> showPage(home)
         }
     }
