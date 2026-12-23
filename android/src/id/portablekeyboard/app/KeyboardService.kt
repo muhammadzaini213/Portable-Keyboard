@@ -1,6 +1,9 @@
 package id.portablekeyboard.app
 
+import android.app.KeyguardManager
+import android.content.ClipboardManager
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -54,7 +57,25 @@ class KeyboardService : InputMethodService() {
 
     private val background = Executors.newSingleThreadExecutor()
     private val loader by lazy { PluginLoader(this) }
-    private var hasEmoji = false
+    private var plugins = Found()
+
+    /** The language plugin in use, or null for Indonesian and English. */
+    private var language: Language? = null
+
+    /** The plugins that are on. [Language] objects are kept while their package stays the same. */
+    private data class Found(
+        val emoji: Boolean = false,
+        val clipboard: Boolean = false,
+        val languages: List<Language> = emptyList(),
+    )
+
+    /** Only for the background thread: package and version to language. */
+    private val readLanguages = HashMap<String, Language?>()
+
+    private val clipboard by lazy { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
+    private var skippedCopy: Int? = null
+    private val onCopy = ClipboardManager.OnPrimaryClipChangedListener { copied(now = true) }
+    private val letterPages = HashMap<List<Any?>, KeyboardLayout>()
 
     /** Holds an open plugin panel, above every row but the last. */
     private var panelFrame: FrameLayout? = null
@@ -68,6 +89,7 @@ class KeyboardService : InputMethodService() {
         // Settings deleted the file itself back then. Only a later clearing concerns this keyboard.
         cleared = prefs.cleared
         PluginGuard.watch(this)
+        findPlugins()
     }
 
     override fun onCreateInputView(): View {
@@ -113,23 +135,89 @@ class KeyboardService : InputMethodService() {
 
     private fun homeOf(info: EditorInfo): KeyboardLayout {
         val layout = Fields.layout(info.inputType)
-        return if (hasEmoji && layout === Layouts.letters && !Fields.isPassword(info.inputType)) Layouts.lettersWithEmoji else layout
+        if (!layout.hasLetters) return layout
+        val alphabet = language?.alphabet ?: Layouts.latin
+        val left = if (layout === Layouts.email) "@" else if (layout === Layouts.url) "/" else ","
+        val emoji = plugins.emoji && layout === Layouts.letters && !Fields.isPassword(info.inputType)
+        val more = plugins.languages.isNotEmpty()
+        return letterPages.getOrPut(listOf(alphabet, left, emoji, more)) { Layouts.letters(alphabet, left, emoji, more) }
+    }
+
+    /** The bar is there for suggestions, and for the clipboard sign. */
+    private fun showBar(info: EditorInfo) {
+        val view = view ?: return
+        val locked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        view.showClipboard = plugins.clipboard && !Fields.isPassword(info.inputType) && !locked
+        view.showBar = suggests || view.showClipboard
     }
 
     /** Plugins come and go while the keyboard runs. Looked up aside, so opening never waits. */
     private fun findPlugins() {
         background.execute {
-            val found = Plugins(this).find(Plugins.EMOJI)?.status == PluginStatus.ON
-            main.post { useEmoji(found) }
+            val on = Plugins(this).scan().filter { it.status == PluginStatus.ON }
+            val found = Found(
+                emoji = on.any { it.packageName == Plugins.EMOJI && it.kind == Api.KIND_PANEL },
+                clipboard = on.any { it.packageName == Plugins.CLIPBOARD && it.kind == Api.KIND_PANEL },
+                languages = on.filter { it.packageName.startsWith(Plugins.LANGUAGE) && it.kind == Api.KIND_LANGUAGE }
+                    .mapNotNull { readLanguages.getOrPut("${it.packageName}:${it.versionCode}") { Language.read(this, it) } },
+            )
+            main.post { usePlugins(found) }
+            // Before the first unlock every plugin seems to be missing.
+            if (WordStore.unlocked(this)) Plugins.tidy(this)
         }
     }
 
-    private fun useEmoji(on: Boolean) {
-        if (hasEmoji == on) return
-        hasEmoji = on
+    private fun usePlugins(found: Found) {
+        if (plugins == found) return
+        if (plugins.clipboard != found.clipboard) {
+            if (found.clipboard) clipboard.addPrimaryClipChangedListener(onCopy)
+            else clipboard.removePrimaryClipChangedListener(onCopy)
+        }
+        plugins = found
+        val now = found.languages.find { it.packageName == prefs.typing }
+        if (now !== language) {
+            language = now
+            words.use(now)
+        }
+        showHome()
+    }
+
+    /** Brings the letter page and the bar in line with the plugins and the language. */
+    private fun showHome() {
+        view?.spaceLabel = if (plugins.languages.isEmpty()) "" else language?.alphabet?.name ?: "ID · EN"
+        val info = currentInputEditorInfo ?: return
         val old = home
-        home = homeOf(currentInputEditorInfo ?: return)
+        home = homeOf(info)
         if (view?.layout === old) showPage(home)
+        showBar(info)
+    }
+
+    private fun nextLanguage() {
+        val all = listOf(null) + plugins.languages
+        language = all[(all.indexOf(language) + 1) % all.size]
+        prefs.typing = language?.packageName.orEmpty()
+        words.use(language)
+        showHome()
+        setWord(word) // the word so far may mean something else now
+    }
+
+    /** Hands what is on the clipboard to the Clipboard plugin. [now]: it was copied this moment. */
+    private fun copied(now: Boolean) {
+        val host = Host(Plugins.CLIPBOARD)
+        val clip = try {
+            clipboard.primaryClip
+        } catch (e: RuntimeException) {
+            null // too large, or not allowed right now
+        } ?: return
+        if (clip.itemCount == 0 || Clips.isSensitive(clip.description)) return
+        val text = clip.getItemAt(0).text?.toString() ?: return // a picture or a file
+        if (!Clips.worthKeeping(text)) return
+        // Copied while a private field was open. It stays on the clipboard, so it is remembered as skipped.
+        if (now) skippedCopy = if (isInputViewShown && host.isPrivate()) text.hashCode() else null
+        if (skippedCopy == text.hashCode()) return
+        val time = if (Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0
+        val known = if (time == 0L && now) System.currentTimeMillis() else time
+        if (!loader.copied(Plugins.CLIPBOARD, host, text, known)) usePlugins(plugins.copy(clipboard = false))
     }
 
     private fun startWords(info: EditorInfo) {
@@ -142,7 +230,7 @@ class KeyboardService : InputMethodService() {
             rejected.clear()
             words.clearLearned()
         }
-        view?.showBar = suggests
+        showBar(info)
         undo = null
         spaceAdded = false
         setWord("")
@@ -156,6 +244,7 @@ class KeyboardService : InputMethodService() {
         closePanel()
         main.removeCallbacks(readWord)
         background.shutdown()
+        clipboard.removePrimaryClipChangedListener(onCopy)
         words.close()
         super.onDestroy()
     }
@@ -226,6 +315,7 @@ class KeyboardService : InputMethodService() {
                 showPage(home)
             }
             KeyType.EMOJI -> openPanel(Plugins.EMOJI)
+            KeyType.LANGUAGE -> nextLanguage()
         }
     }
 
@@ -343,6 +433,11 @@ class KeyboardService : InputMethodService() {
 
     /** A word on the bar was tapped. */
     private fun onSuggestion(index: Int) {
+        if (index == KeyboardView.CLIPBOARD) {
+            copied(now = false)
+            if (plugins.clipboard) openPanel(Plugins.CLIPBOARD)
+            return
+        }
         val result = view?.suggestions ?: return
         val chosen = result.shown.getOrNull(index)?.takeIf { it.isNotEmpty() } ?: return
         if (result.typed != word || wordInText() != word) {
@@ -377,7 +472,7 @@ class KeyboardService : InputMethodService() {
         if (!opened) {
             panel = null
             closePanel()
-            useEmoji(false)
+            usePlugins(if (plugin == Plugins.EMOJI) plugins.copy(emoji = false) else plugins.copy(clipboard = false))
             Toast.makeText(this, R.string.plugin_failed, Toast.LENGTH_LONG).show()
             return
         }

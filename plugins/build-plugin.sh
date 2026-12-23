@@ -3,8 +3,8 @@
 #
 # Usage: plugins/build-plugin.sh PLUGIN_DIR     e.g. plugins/build-plugin.sh plugins/emoji
 #
-# A plugin folder holds AndroidManifest.xml, res/, src/, rules.pro, VERSION (its own
-# MAJOR.MINOR.PATCH+BUILD_COUNT) and maybe assets/. The result is build/PortableKeyboard-<Name>.apk.
+# A plugin folder holds AndroidManifest.xml, res/, VERSION (its own MAJOR.MINOR.PATCH+BUILD_COUNT)
+# and maybe assets/. With code: src/ and rules.pro. With a word list: words-<language>.txt. The result is build/PortableKeyboard-<Name>.apk.
 # It must be signed with the keyboard's key, or the keyboard refuses it.
 set -euo pipefail
 
@@ -41,19 +41,25 @@ cp -r res build/res
 for d in build/res/values-in*; do [[ -d "$d" ]] && cp -r "$d" "${d/values-in/values-id}"; done
 "$BT/aapt2" compile --dir build/res -o build/res.zip
 assets=()
-[[ -d assets ]] && assets=(-A assets)
+[[ -d assets ]] && cp -r assets build/assets
+for list in words-*.txt; do
+    [[ -f "$list" ]] && python3 "$android/../scripts/dictionary.py" "$list" build/assets/words.dict
+done
+[[ -d build/assets ]] && assets=(-A build/assets)
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml "${assets[@]}" --min-sdk-version 21 --target-sdk-version 34 \
     --version-code "$version_code" --version-name "$version_name" --java build/gen -o build/unsigned.apk build/res.zip
 
-find build/gen -name '*.java' > build/java.txt
-javac --release 11 -nowarn -classpath "$JAR" -d build/classes @build/java.txt
-find src -name '*.kt' > build/kt.txt
-kotlinc -jvm-target 11 -no-reflect -classpath "$JAR:build/api.jar:build/classes" -d build/classes @build/kt.txt
-jar cf build/classes.jar -C build/classes .
-java -cp "$BT/lib/d8.jar" com.android.tools.r8.R8 --release --min-api 21 --lib "$JAR" --classpath build/api.jar \
-    --pg-conf rules.pro --output build/dex build/classes.jar "$stdlib" 2>&1 \
-    | { grep -vE 'kotlin\.Metadata|[Kk]otlin metadata|R8_[0-9]|^\s+at |Should never be called|kotlin-d8-r8-versions|MANIFEST.MF|^\s*$' || true; }
-(cd build/dex && zip -q -u ../unsigned.apk classes*.dex)
+if [[ -d src ]]; then
+    find build/gen -name '*.java' > build/java.txt
+    javac --release 11 -nowarn -classpath "$JAR" -d build/classes @build/java.txt
+    find src -name '*.kt' > build/kt.txt
+    kotlinc -jvm-target 11 -no-reflect -classpath "$JAR:build/api.jar:build/classes" -d build/classes @build/kt.txt
+    jar cf build/classes.jar -C build/classes .
+    java -cp "$BT/lib/d8.jar" com.android.tools.r8.R8 --release --min-api 21 --lib "$JAR" --classpath build/api.jar \
+        --pg-conf rules.pro --output build/dex build/classes.jar "$stdlib" 2>&1 \
+        | { grep -vE 'kotlin\.Metadata|[Kk]otlin metadata|R8_[0-9]|^\s+at |Should never be called|kotlin-d8-r8-versions|MANIFEST.MF|^\s*$' || true; }
+    (cd build/dex && zip -q -u ../unsigned.apk classes*.dex)
+fi
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
 apk="build/PortableKeyboard-${name^}.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "${KEY_ALIAS:-androiddebugkey}" \

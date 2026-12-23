@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds what run.sh installs, in ../../build/device/. Needs a built keyboard (../../build.sh) and
-# Emoji plugin (../../../plugins/build-plugin.sh).
+# every plugin (../../../plugins/build-plugin.sh).
 #   test.apk     types on the keyboard
 #   crash.apk    stands in for the Emoji plugin and crashes
 #   foreign.apk  the Emoji plugin, signed with another key
@@ -28,5 +28,7 @@ keytool -genkeypair -keystore "$OUT/other.keystore" -storepass android -keypass 
     -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Somebody else" 2> /dev/null
 "$BT/apksigner" sign --ks "$OUT/other.keystore" --ks-pass pass:android \
     --out "$OUT/foreign.apk" ../plugins/emoji/build/PortableKeyboard-Emoji.apk
-cp ../plugins/emoji/build/PortableKeyboard-Emoji.apk "$OUT/emoji.apk"
+for plugin in emoji clipboard spanish; do
+    cp "../plugins/$plugin/build/PortableKeyboard-${plugin^}.apk" "$OUT/$plugin.apk"
+done
 echo "done: $OUT"

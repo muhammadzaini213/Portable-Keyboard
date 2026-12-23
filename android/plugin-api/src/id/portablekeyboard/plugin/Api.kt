@@ -9,10 +9,15 @@ import java.io.File
  * a plugin is compiled against them and does not bring its own.
  *
  * Only Java and Android types may appear here: a plugin has its own copy of Kotlin's library.
- * Any change that an older plugin cannot live with raises [VERSION].
+ * A plugin names the version it was made for. The keyboard takes [OLDEST] to [VERSION]: an addition
+ * raises only [VERSION], a change that older plugins cannot live with raises both.
+ *
+ *   1  panels
+ *   2  ClipboardListener, language plugins
  */
 object Api {
-    const val VERSION = 1
+    const val VERSION = 2
+    const val OLDEST = 1
 
     /** The service that marks a package as a plugin. It is never started. */
     const val ACTION = "id.portablekeyboard.action.PLUGIN"
@@ -25,6 +30,9 @@ object Api {
     const val META_ENTRY = "id.portablekeyboard.plugin.entry"
 
     const val KIND_PANEL = "panel"
+
+    /** Only assets: layout.txt and words.dict. No code of it is ever loaded. */
+    const val KIND_LANGUAGE = "language"
 
     // For PanelHost.color.
     const val COLOR_BACKGROUND = 0
@@ -39,6 +47,16 @@ object Api {
 interface PanelFactory {
     /** [context] holds the plugin's own resources and assets. Called on the main thread, so be quick. */
     fun create(context: Context, host: PanelHost): Panel
+}
+
+/** For a [PanelFactory] that wants to know what is copied. The plugin is loaded at the first copy. Since 2. */
+interface ClipboardListener {
+    /**
+     * [text] is on the clipboard since [time], in milliseconds since 1970, or 0 when the phone does
+     * not say. Comes for every copy, and again when the panel opens, in case the keyboard was not
+     * running at the time. Never comes for text marked as sensitive.
+     */
+    fun copied(context: Context, host: PanelHost, text: String, time: Long)
 }
 
 /** What stands in place of the keys. The keyboard keeps the row with ABC, Space, Backspace and Enter. */

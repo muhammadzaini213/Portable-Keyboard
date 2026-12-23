@@ -104,8 +104,14 @@ $adb uninstall "$EMOJI"
 $adb install "$2/emoji.apk"
 run_suite emoji ""
 plugins_screen "Aktif, versi" on
+$adb install "$2/spanish.apk"
+run_suite language ""
+# Both gone while Spanish is in use: back to the built-in language.
 $adb uninstall "$EMOJI"
+$adb uninstall id.portablekeyboard.app.plugin.lang.es
 run_suite no-emoji -removed
+$adb install "$2/clipboard.apk"
+run_suite clipboard ""
 
 $adb logcat -d > "$3/logcat.txt" || true
 for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
@@ -118,6 +124,10 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
     learned="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/learned.txt | tr -d '\r' | tr '\n' ' ')"
     [[ "$learned" == "pagj tidk tidqk " || "$learned" == "pagj tidk tidqk" ]] || { echo "FAIL  learned words: '$learned'"; exit 1; }
     echo "ok    learned words on disk"
+    clips="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/plugins/clipboard/history.txt | tr -d '\r')"
+    [[ "$clips" == *satu* && "$clips" != *dua* && "$clips" != *sandi123* && "$clips" != *privat* && "$clips" != *hapus* ]] \
+        || { echo "FAIL  clipboard history on disk: '$clips'"; exit 1; }
+    echo "ok    clipboard history on disk"
     # The clear button. The app speaks Indonesian since the language check above.
     $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
     sleep 1

@@ -3,11 +3,15 @@ package id.portablekeyboard.test
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.os.SystemClock
 import android.text.InputType.*
 import android.view.InputDevice
@@ -15,6 +19,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
+import id.portablekeyboard.app.Alphabet
 import id.portablekeyboard.app.Dictionary
 import id.portablekeyboard.app.Key
 import id.portablekeyboard.app.KeyType
@@ -35,6 +40,7 @@ private const val HAND = "\uD83D\uDC4B"
 class TypingTest : Instrumentation() {
     private lateinit var activity: FieldActivity
     private var suite = ""
+    private val emojiPage = Layouts.letters(Layouts.latin, emoji = true)
     private val board = Rect()
     private var page = Layouts.letters
     private var failed = 0
@@ -56,6 +62,8 @@ class TypingTest : Instrumentation() {
             "no-emoji" -> noEmoji()
             "crash" -> crash()
             "emoji" -> emoji()
+            "language" -> language()
+            "clipboard" -> clipboard()
             else -> throw IllegalArgumentException(suite)
         }
         finish(if (failed == 0) Activity.RESULT_OK else 1, Bundle().apply {
@@ -74,7 +82,7 @@ class TypingTest : Instrumentation() {
 
     private fun crash() {
         test("a crashing plugin ends the keyboard") {
-            page = Layouts.lettersWithEmoji
+            page = emojiPage
             waitForPlugin(); type("a"); tapEmoji(); page = Layouts.panel
             SystemClock.sleep(500)
             // Its error is thrown under this tap. Android then starts the keyboard again.
@@ -95,10 +103,10 @@ class TypingTest : Instrumentation() {
         fun cell(index: Int, ms: Long = 20) = touch(board.left + (index + 0.5f) * board.width() / columns, top() + 62 * density, ms)
         fun tab(index: Int) = touch(board.left + (index + 0.5f) * board.width() / 10, top() + 20 * density)
         fun open() { tapEmoji(); page = Layouts.panel; SystemClock.sleep(700) }
-        fun letters() { tap(key(KeyType.LETTERS)); page = Layouts.lettersWithEmoji; SystemClock.sleep(200) }
+        fun letters() { tap(key(KeyType.LETTERS)); page = emojiPage; SystemClock.sleep(200) }
 
         test("emoji", TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE) {
-            page = Layouts.lettersWithEmoji
+            page = emojiPage
             waitForPlugin(); screenshot("emoji-key")
             type("a"); open()
             SystemClock.sleep(3000) // the first time it checks every emoji
@@ -111,7 +119,7 @@ class TypingTest : Instrumentation() {
             open(); screenshot("emoji-recent"); cell(0); expect("a$GRIN b$GRIN_EYES")
         }
         test("emoji categories and skin tones") {
-            page = Layouts.lettersWithEmoji
+            page = emojiPage
             waitForPlugin(); open(); tab(2); SystemClock.sleep(500)
             cell(0, ms = 900); SystemClock.sleep(300); screenshot("emoji-tones")
             if (Build.VERSION.SDK_INT >= 24) {
@@ -122,7 +130,7 @@ class TypingTest : Instrumentation() {
             tab(9); SystemClock.sleep(500); screenshot("emoji-flags")
         }
         test("emoji in a private field are not remembered", TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
-            page = Layouts.lettersWithEmoji
+            page = emojiPage
             waitForPlugin(); open(); tab(4); SystemClock.sleep(500)
             cell(0); until("an emoji") { text().isNotEmpty() }
         }
@@ -131,12 +139,95 @@ class TypingTest : Instrumentation() {
         }
     }
 
+    /** With the Emoji plugin installed too. */
+    private fun language() {
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        val file = targetContext.createPackageContext("id.portablekeyboard.app.plugin.lang.es", 0).assets.open("layout.txt")
+        val latin = Layouts.letters(Layouts.latin, emoji = true, language = true)
+        val spanish = Layouts.letters(Alphabet.read(file.bufferedReader().readLines())!!, emoji = true, language = true)
+        fun next(to: KeyboardLayout) { tap(key(KeyType.LANGUAGE)); page = to; SystemClock.sleep(700) }
+
+        test("changing the language", message) {
+            page = latin
+            waitForPlugin(); screenshot("language-latin")
+            type("becuase "); expect("because ")
+            next(spanish); type("ñ"); expect("because ñ"); set("", 0, 0)
+            type("tambie"); SystemClock.sleep(400); screenshot("language-spanish")
+            type("n "); expect("también ")
+            next(latin); type("becuase "); expect("también because ")
+        }
+        test("the language stays", message) {
+            page = latin
+            waitForPlugin(); next(spanish); type("manana "); expect("mañana ")
+        }
+        test("in another field too") {
+            page = spanish
+            waitForPlugin(); type("ñ"); expect("ñ")
+        }
+        test("and after symbols") {
+            page = spanish
+            waitForPlugin(); tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+            tap(key(KeyType.LETTERS)); page = spanish
+            type("ñ"); expect("ñ")
+        }
+    }
+
+    private fun clipboard() {
+        val density = targetContext.resources.displayMetrics.density
+        val top = { board.top - BAR_DP * density }
+        fun sign() = touch(board.left + 28 * density, top() + 21 * density)
+        fun open() { page = Layouts.panel; sign(); SystemClock.sleep(700) }
+        fun close() { tap(key(KeyType.LETTERS)); page = Layouts.letters; SystemClock.sleep(200) }
+        // 40 dp of title, then rows of 44 dp. At the right end of each: pin, delete.
+        fun row(index: Int, fromRight: Int = 200) = touch(board.right - fromRight * density, top() + (62 + 44 * index) * density)
+        fun copy(text: String, sensitive: Boolean = false) {
+            runOnMainSync {
+                val clip = ClipData.newPlainText("test", text)
+                if (sensitive && Build.VERSION.SDK_INT >= 24) {
+                    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                }
+                (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+            }
+            SystemClock.sleep(500)
+        }
+
+        test("clipboard history") {
+            waitForPlugin(); screenshot("clipboard-sign")
+            copy("halo klip"); open(); screenshot("clipboard"); row(0); expect("halo klip")
+            close(); type("x"); expect("halo klipx"); set("", 0, 0)
+        }
+        if (Build.VERSION.SDK_INT >= 24) test("a password that was copied is left out") {
+            waitForPlugin(); copy("sandi123", sensitive = true)
+            open(); row(0); expect("halo klip")
+        }
+        test("a deleted text stays away") {
+            waitForPlugin(); copy("hapus aku"); open(); row(0, fromRight = 22); SystemClock.sleep(300)
+            close(); open(); row(0); expect("halo klip")
+        }
+        test("pin and clear") {
+            waitForPlugin(); copy("satu"); copy("dua"); open()
+            row(1, fromRight = 66); SystemClock.sleep(300); screenshot("clipboard-pinned")
+            row(0); expect("satu"); row(1); expect("satudua")
+            touch(board.right - 30 * density, top() + 20 * density); SystemClock.sleep(300) // Clear
+            row(1); row(0); expect("satuduasatu")
+        }
+        test("copied in a private field", TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
+            waitForPlugin(); copy("privat"); open(); row(1); row(0); expect("satu")
+        }
+        test("nor taken in later") {
+            waitForPlugin(); open(); row(1); row(0); expect("satu")
+        }
+        test("no clipboard sign for a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
+            waitForPlugin(); type("a"); screenshot("clipboard-password"); expect("a")
+        }
+    }
+
     /** The keyboard looks for plugins right after it opens. */
     private fun waitForPlugin() = SystemClock.sleep(1000)
 
     /** The place of the emoji key, also when it is not there. */
     private fun tapEmoji() {
-        val key = Layouts.lettersWithEmoji.find(KeyType.EMOJI)!!
+        val key = emojiPage.find(KeyType.EMOJI)!!
         touch(board.left + (key.x + key.width / 2) / KeyboardLayout.COLUMNS * board.width(), board.bottom - board.height() / 8f)
     }
 
