@@ -55,6 +55,7 @@ class TypingTest : Instrumentation() {
     private var page = Layouts.letters
     private var failed = 0
     private var ran = 0
+    private var chat: Array<String>? = null
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -79,6 +80,7 @@ class TypingTest : Instrumentation() {
             "hand" -> hand()
             "locked" -> locked()
             "latency" -> latency()
+            "guide", "guide-plugins", "guide-look" -> guide(suite, arguments!!.getString("lang")!! == "id")
             "small", "tablet", "tablet-landscape" -> screen(suite)
             "theme" -> theme(arguments!!.getString("name")!!, arguments!!.getString("color")!!)
             else -> throw IllegalArgumentException(suite)
@@ -325,6 +327,77 @@ class TypingTest : Instrumentation() {
             sum("opening again", times)
         }
         test("search speed") { speed() }
+    }
+
+    /** Pictures for the user guide (docs/user-guide/source). */
+    private fun guide(part: String, id: Boolean) {
+        fun t(en: String, indonesian: String) = if (id) indonesian else en
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE or TYPE_TEXT_FLAG_CAP_SENTENCES
+        chat = if (id) arrayOf("Rani", "Tulis pesan", "Besok jadi ke pasar?", "Jadi, jam tujuh ya", "Oke. Mau titip apa?")
+        else arrayOf("Rani", "Write a message", "Are we still going to the market?", "Yes, at seven", "Great. Do you need anything?")
+        val sentence = t("some bread and cofee", "roti sama kopi, yagn")
+
+        fun picture(name: String) { SystemClock.sleep(600); screenshot("guide-$name") }
+        fun lower(text: String) { SystemClock.sleep(300); type(text.lowercase()) }
+        when (part) {
+            "guide-look" -> test("look", message) { lower(sentence); picture(arguments!!.getString("name")!!) }
+            "guide" -> {
+                test("typing", message) {
+                    picture("empty"); lower(sentence); picture("suggestions"); type(" "); picture("corrected")
+                }
+                test("shift", message) {
+                    tap(key(KeyType.SHIFT)); tap(key(KeyType.SHIFT), quick = true); tap(key(KeyType.SHIFT)); picture("caps")
+                }
+                test("symbols", message) {
+                    tap(key(KeyType.SYMBOLS)); page = Layouts.symbols; picture("symbols")
+                    tap(key(KeyType.MORE_SYMBOLS)); page = Layouts.moreSymbols; picture("more-symbols")
+                    tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+                    tap(key(KeyType.NUMPAD)); page = Layouts.numpad; picture("numpad")
+                }
+                test("long press", message) { lower("a"); slide(key("e"), key("r"), wait = 600, picture = "guide-long-press") }
+                test("number", TYPE_CLASS_NUMBER) { page = Layouts.number; picture("number") }
+                test("email", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_EMAIL_ADDRESS) { page = Layouts.email; picture("email") }
+                test("one hand", message) {
+                    hold(key(KeyType.ENTER), 1000); SystemClock.sleep(500); picture("hand")
+                    findKeyboard()
+                    board.left = board.right - Math.min(board.width() * 0.8f, 400 * targetContext.resources.displayMetrics.density).toInt()
+                    hold(key(KeyType.ENTER), 1000)
+                }
+            }
+            "guide-plugins" -> {
+                val more = Layouts.letters(Layouts.latin, emoji = true, language = true)
+                val top = { board.top - BAR_DP * targetContext.resources.displayMetrics.density }
+                val density = targetContext.resources.displayMetrics.density
+                fun copy(text: String) {
+                    runOnMainSync {
+                        (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", text))
+                    }
+                    SystemClock.sleep(500)
+                }
+                test("keys of the plugins", message) { page = more; waitForPlugin(); picture("plugin-keys") }
+                test("emoji", message) {
+                    page = more; waitForPlugin(); tap(key(KeyType.EMOJI)); page = Layouts.panel
+                    SystemClock.sleep(4000); picture("emoji")
+                    touch(board.left + 2.5f * board.width() / 10, top() + 20 * density); SystemClock.sleep(600)
+                    val columns = Math.max(6, targetContext.resources.displayMetrics.widthPixels / (44 * density).toInt())
+                    touch(board.left + 0.5f * board.width() / columns, top() + 62 * density, 900); picture("emoji-tones")
+                }
+                test("clipboard", message) {
+                    page = more; waitForPlugin()
+                    copy(t("12 Garden Street, Bandung", "Jalan Kebun 12, Bandung"))
+                    copy(t("Two loaves of bread, coffee, a dozen eggs", "Roti dua, kopi, telur selusin"))
+                    copy("https://example.org/market")
+                    page = Layouts.panel; touch(board.left + 28 * density, top() + 21 * density); SystemClock.sleep(800)
+                    touch(board.right - 66 * density, top() + (62 + 88) * density); picture("clipboard")
+                }
+                test("language", message) {
+                    page = more; waitForPlugin(); tap(key(KeyType.LANGUAGE)); SystemClock.sleep(800)
+                    page = Layouts.letters(Alphabet.read(targetContext.createPackageContext("id.portablekeyboard.app.plugin.lang.es", 0)
+                        .assets.open("layout.txt").bufferedReader().readLines())!!, emoji = true, language = true)
+                    lower("hasta manana"); picture("language"); tap(key(KeyType.LANGUAGE))
+                }
+            }
+        }
     }
 
     /** What TalkBack does: it reads the nodes and asks for clicks. TalkBack itself is not on these emulators. */
@@ -665,7 +738,7 @@ class TypingTest : Instrumentation() {
             activity = startActivitySync(
                 Intent(targetContext, FieldActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .putExtra("type", type).putExtra("ime", ime)
+                    .putExtra("type", type).putExtra("ime", ime).putExtra("chat", chat)
             ) as FieldActivity
             findKeyboard()
             steps()
