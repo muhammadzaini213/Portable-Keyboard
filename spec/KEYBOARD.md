@@ -87,6 +87,9 @@ ABC  <  space  >  ⏎
 | Vibrate on key press | on |
 | Sound on key press | off |
 | Show a preview of the pressed key | on |
+| Suggestions | on |
+| Automatic correction | on |
+| Learn new words, and a button to clear them | on |
 | App language: phone, English, Indonesian | phone |
 
 A change applies the next time the keyboard opens. Settings open from the app and from Android's

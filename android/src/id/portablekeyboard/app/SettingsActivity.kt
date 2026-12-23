@@ -29,6 +29,12 @@ class SettingsActivity : Activity() {
             addView(toggle(R.string.sound, null, prefs.sound) { prefs.sound = it })
             addView(toggle(R.string.previews, R.string.previews_text, prefs.previews) { prefs.previews = it })
         })
+        column.addView(ui.card().apply {
+            addView(toggle(R.string.suggestions, R.string.suggestions_text, prefs.suggestions) { prefs.suggestions = it })
+            addView(toggle(R.string.correction, R.string.correction_text, prefs.correction) { prefs.correction = it })
+            addView(toggle(R.string.learning, R.string.learning_text, prefs.learning) { prefs.learning = it })
+            addView(row(getString(R.string.clear_learned), null, null) { askToClear() })
+        })
         column.addView(ui.card().apply { addView(language()) })
         column.addView(TextView(this).apply {
             val info = packageManager.getPackageInfo(packageName, 0)
@@ -37,6 +43,7 @@ class SettingsActivity : Activity() {
             textSize = 13f
             setTextColor(getColorCompat(R.color.muted))
         })
+        column.addView(ui.text(R.string.credits, 13f, R.color.muted).apply { setPadding(0, ui.dp(8), 0, 0) })
         setContentView(ScrollView(this).apply { addView(column) })
     }
 
@@ -51,6 +58,18 @@ class SettingsActivity : Activity() {
             switch.toggle()
             change(switch.isChecked)
         }
+    }
+
+    private fun askToClear() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_learned)
+            .setMessage(R.string.clear_learned_text)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.clear) { _, _ ->
+                WordStore(this).clear()
+                prefs.cleared++
+            }
+            .show()
     }
 
     private fun language(): View {

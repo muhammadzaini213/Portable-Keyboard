@@ -14,14 +14,17 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
+import id.portablekeyboard.app.Dictionary
 import id.portablekeyboard.app.Key
 import id.portablekeyboard.app.KeyType
 import id.portablekeyboard.app.KeyboardLayout
 import id.portablekeyboard.app.Layouts
+import id.portablekeyboard.app.Suggester
 import java.io.File
 
 /** KeyboardView.OVERHANG_DP: the see-through space above the keys. */
 private const val OVERHANG_DP = 56
+private const val BAR_DP = 42
 
 /** Types with real touches on the real keyboard, and reads what arrives in an app. */
 class TypingTest : Instrumentation() {
@@ -138,6 +141,48 @@ class TypingTest : Instrumentation() {
             slide(key("q"), key("w")); expect("w")
             slide(key(KeyType.SHIFT), key("z")); type("a"); expect("wA")
         }
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        test("suggestions", message) {
+            type("selmat"); SystemClock.sleep(500); screenshot("suggestions")
+            suggestion(1); expect("selamat ")
+            // Punctuation takes the place of the added space.
+            type(","); expect("selamat,")
+            type(" pagj"); SystemClock.sleep(500)
+            suggestion(0); expect("selamat, pagj ")
+        }
+        test("correction", message) {
+            type("yagn tidk"); expect("yang tidk")
+            type("."); expect("yang tidak.")
+            // Backspace brings back what was typed, and it stays that way.
+            tap(key(KeyType.BACKSPACE)); expect("yang tidk")
+            type(" "); expect("yang tidk ")
+            tap(key(KeyType.BACKSPACE)); expect("yang tidk")
+        }
+        test("no correction in a name", TYPE_CLASS_TEXT) {
+            type("yagn "); expect("yagn ")
+        }
+        test("no correction after a digit", message) {
+            tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+            type("1"); tap(key(KeyType.LETTERS)); page = Layouts.letters
+            type("yagn "); expect("1yagn ")
+        }
+        test("correction in the middle of text", message) {
+            set("satu  dua", 5, 5)
+            type("tidk "); expect("satu tidak  dua")
+            // The cursor inside a word: nothing to correct.
+            set("yan", 2, 2); type("gn "); expect("yagn n")
+        }
+        test("learned words", message) {
+            // Close to "tidak", so without learning it would be corrected.
+            type("tidqk "); expect("tidak ")
+            tap(key(KeyType.BACKSPACE)); expect("tidqk")
+            set("", 0, 0); type("tidq"); SystemClock.sleep(500); screenshot("learned")
+            suggestion(1); expect("tidqk ")
+        }
+        test("nothing learned in private", message, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
+            type("kubernetes kubernetes "); expect("kubernetes kubernetes ")
+        }
+        test("search speed") { speed() }
         test("new line", sentences) {
             type("a"); tap(key(KeyType.ENTER)); type("b"); expect("A\nB")
         }
@@ -155,7 +200,7 @@ class TypingTest : Instrumentation() {
 
     // --- Running ------------------------------------------------------------
 
-    private fun test(name: String, type: Int, ime: Int = EditorInfo.IME_ACTION_UNSPECIFIED, steps: () -> Unit) {
+    private fun test(name: String, type: Int = TYPE_CLASS_TEXT, ime: Int = EditorInfo.IME_ACTION_UNSPECIFIED, steps: () -> Unit) {
         ran++
         try {
             page = Layouts.letters
@@ -172,6 +217,23 @@ class TypingTest : Instrumentation() {
             report("FAIL  $name: $e")
             screenshot("failed-" + name.replace(' ', '-'))
         }
+    }
+
+    /** How long the keyboard's own search takes on this device. */
+    private fun speed() {
+        val assets = targetContext.createPackageContext("id.portablekeyboard.app", 0).assets
+        val suggester = Suggester(listOf("id", "en").map { name ->
+            Dictionary(assets.open("$name.dict").use { it.readBytes() })
+        })
+        val words = "selmat pagj yagn menggunkaan tidk becuase sekaarng komputr dimna t se kel".split(' ')
+        repeat(5) { words.forEach { suggester.suggest(it) } }
+        val times = words.map { word ->
+            val start = System.nanoTime()
+            suggester.suggest(word)
+            (System.nanoTime() - start) / 1000
+        }
+        report("      search: ${times.average().toInt()} microseconds on average, ${times.maxOrNull()} at most")
+        if (times.average() > 50_000) throw AssertionError("too slow")
     }
 
     private fun report(line: String) = sendStatus(0, Bundle().apply { putString("test", line) })
@@ -243,6 +305,17 @@ class TypingTest : Instrumentation() {
     private fun x(key: Key) = board.left + (key.x + key.width / 2) / KeyboardLayout.COLUMNS * board.width()
     private fun y(key: Key) = board.top + (page.rowOf(key) + 0.5f) / page.rows.size * board.height()
 
+    /** Taps one of the three places of the bar above the keys. */
+    private fun suggestion(index: Int) {
+        val dx = (index + 0.5f) / 3 * board.width() - (x(key("q")) - board.left)
+        val dy = -(BAR_DP / 2 * targetContext.resources.displayMetrics.density + (y(key("q")) - board.top))
+        val start = SystemClock.uptimeMillis()
+        send(start, MotionEvent.ACTION_DOWN, key("q"), dx = dx, dy = dy)
+        SystemClock.sleep(30)
+        send(start, MotionEvent.ACTION_UP, key("q"), dx = dx, dy = dy)
+        SystemClock.sleep(100)
+    }
+
     /** [quick]: the next tap follows at once, for a double tap. */
     private fun tap(key: Key, quick: Boolean = false) = hold(key, 20, if (quick) 60 else 320)
 
@@ -293,12 +366,12 @@ class TypingTest : Instrumentation() {
         SystemClock.sleep(30)
     }
 
-    private fun send(start: Long, action: Int, vararg keys: Key, firstId: Int = 0, dx: Float = 0f) {
+    private fun send(start: Long, action: Int, vararg keys: Key, firstId: Int = 0, dx: Float = 0f, dy: Float = 0f) {
         val properties = Array(keys.size) { i ->
             MotionEvent.PointerProperties().apply { id = firstId + i; toolType = MotionEvent.TOOL_TYPE_FINGER }
         }
         val coordinates = Array(keys.size) { i ->
-            MotionEvent.PointerCoords().apply { x = x(keys[i]) + dx; y = y(keys[i]); pressure = 1f; size = 1f }
+            MotionEvent.PointerCoords().apply { x = x(keys[i]) + dx; y = y(keys[i]) + dy; pressure = 1f; size = 1f }
         }
         val event = MotionEvent.obtain(
             start, SystemClock.uptimeMillis(), action, keys.size, properties, coordinates,

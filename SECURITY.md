@@ -29,8 +29,8 @@ You should get a first reply within 7 days. Once the issue is confirmed, a fix g
 A keyboard sees everything that is typed, so these rules matter more than any feature:
 
 - **No internet permission.** Neither the keyboard nor any plugin requests `android.permission.INTERNET`. Any network traffic from the app is a bug worth reporting.
-- **Nothing typed is written to disk by the keyboard**, except the words it learns for suggestions and, with the Clipboard plugin, the clipboard history. Both are planned, stay in the app's private storage, are excluded from backups, and can be switched off and cleared.
-- **Password fields are off limits.** No suggestions, no learning and no clipboard history there, nor in fields that ask for no personalised learning.
+- **Nothing typed is written to disk by the keyboard**, except the words it learns for suggestions and, with the planned Clipboard plugin, the clipboard history. Both stay in the app's private storage, are excluded from backups, and can be switched off and cleared.
+- **Password fields are off limits.** No suggestions, no learning and no clipboard history there. Fields that ask for no personalised learning teach the keyboard nothing.
 - **Plugins run inside the keyboard process.** They are loaded only when signed with the same key as the keyboard. Anything that gets other code loaded is in scope.
 - **Builds are signed with a debug key**, not a store key. Download the APKs only from this repository's Releases page.
 

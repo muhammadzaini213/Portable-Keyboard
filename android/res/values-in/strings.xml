@@ -24,4 +24,15 @@
     <string name="language">Bahasa aplikasi</string>
     <string name="language_system">Sama dengan HP</string>
     <string name="version">Versi %s</string>
+
+    <string name="suggestions">Saran kata</string>
+    <string name="suggestions_text">Kata di atas tombol, hanya dari HP ini</string>
+    <string name="correction">Koreksi otomatis</string>
+    <string name="correction_text">Memperbaiki salah ketik yang jelas saat spasi ditekan. Tombol hapus mengembalikan ketikanmu.</string>
+    <string name="learning">Pelajari kata baru</string>
+    <string name="learning_text">Setelah kata diketik dua kali. Tidak pernah dari kolom kata sandi.</string>
+    <string name="clear_learned">Hapus kata yang dipelajari</string>
+    <string name="clear_learned_text">Keyboard akan melupakan semua kata yang dipelajari darimu.</string>
+    <string name="clear">Hapus</string>
+    <string name="credits">Daftar kata: FrequencyWords oleh Hermit Dave, dari OpenSubtitles (CC BY-SA 4.0, diubah), dan SCOWL, hak cipta 2000-2011 oleh Kevin Atkinson.</string>
 </resources>

@@ -11,7 +11,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2d2d2d?style=for-the-badge&logo=kotlin&logoColor=fed001)](#installation)
 [![License](https://img.shields.io/badge/License-GPL--3.0-fed001?style=for-the-badge&logo=gnu&logoColor=1a1a00)](LICENSE)
 
-> Early version: letters, numbers and symbols work. Suggestions and plugins are on the [roadmap](spec/ROADMAP.md).
+> Early version: typing, suggestions and correction work. Plugins are on the [roadmap](spec/ROADMAP.md).
 
 ## Preview
 
@@ -28,17 +28,21 @@
 
 **Familiar:** the keys sit where other Android keyboards put them.
 
-**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 55 KB.
+**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 350 KB, most of it word lists.
 
 **Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
 
 **Follows the field:** capitals at the start of a sentence, big digits in number fields, `@` and `/` within reach for addresses, and an Enter key that searches, sends or moves on.
 
+**Suggestions in two languages:** Indonesian and English at the same time, from word lists on the phone. Clear mistakes are fixed on Space — Backspace brings the original back.
+
+**Learns your words:** a new word is remembered after typing it twice, only on the phone. There is an off switch and a clear button.
+
 **Long press for more:** digits on the top row, accents, and related punctuation. A second symbol page has the rest.
 
 **Cursor on the space bar:** slide to move it — hold to switch to another keyboard.
 
-**A few settings:** vibration, sound, key previews and the app language (English or Indonesian). That is all.
+**A few settings:** vibration, sound, key previews, suggestions, correction, learning and the app language (English or Indonesian). That is all.
 
 **Old phones too:** Android 5.0 and newer.
 
@@ -106,6 +110,9 @@ Portable-Keyboard/
 │   │   ├── Dictionary.kt            # reads a dictionary file
 │   │   ├── Suggester.kt             # finds and scores words
 │   │   ├── Learned.kt               # words the user taught
+│   │   ├── WordStore.kt             # their private file
+│   │   ├── Words.kt                 # runs the search on its own thread
+│   │   ├── Typing.kt                # what counts as a word
 │   │   ├── Shift.kt                 # once, locked, off, automatic capitals
 │   │   ├── Feedback.kt              # vibration and sound
 │   │   ├── Prefs.kt                 # settings

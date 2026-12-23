@@ -27,6 +27,23 @@ class Prefs(context: Context) {
         get() = store.getBoolean("previews", true)
         set(value) = store.edit().putBoolean("previews", value).apply()
 
+    var suggestions: Boolean
+        get() = store.getBoolean("suggestions", true)
+        set(value) = store.edit().putBoolean("suggestions", value).apply()
+
+    var correction: Boolean
+        get() = store.getBoolean("correction", true)
+        set(value) = store.edit().putBoolean("correction", value).apply()
+
+    var learning: Boolean
+        get() = store.getBoolean("learning", true)
+        set(value) = store.edit().putBoolean("learning", value).apply()
+
+    /** Goes up when the user clears the learned words, so a running keyboard forgets them too. */
+    var cleared: Int
+        get() = store.getInt("cleared", 0)
+        set(value) = store.edit().putInt("cleared", value).apply()
+
     /** "" follows the system; otherwise "en" or "in". */
     var language: String
         get() = store.getString("language", "").orEmpty()

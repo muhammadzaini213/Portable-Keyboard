@@ -47,7 +47,8 @@ class Learned {
     }
 
     private fun worthLearning(word: String) =
-        word.length in 2..Suggester.MAX_TYPED && word.all { it.isLetter() || it == '\'' || it == '-' }
+        word.length in 2..Suggester.MAX_TYPED && word.first().isLetter() && word.last().isLetter() &&
+            word.all { it.isLetter() || it == '\'' || it == '-' }
 
     private companion object {
         const val MAX_WORDS = 5000
