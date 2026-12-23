@@ -424,7 +424,12 @@ class KeyboardView(
 
     /** Small arrows: slide here to move the cursor. */
     private fun drawSpace(canvas: Canvas, color: Int) {
-        if (rect.width() < 120 * density) return
+        if (rect.width() < 120 * density) {
+            // Too narrow for that, as on the number pads: the usual sign for a space.
+            line(-8f, 0f, -8f, 5f, 8f, 5f, 8f, 0f)
+            drawPath(canvas, color)
+            return
+        }
         line(-14f, -4f, -18f, 0f, -14f, 4f)
         line(14f, -4f, 18f, 0f, 14f, 4f)
         drawPath(canvas, color)
