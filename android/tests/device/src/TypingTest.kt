@@ -100,8 +100,29 @@ class TypingTest : Instrumentation() {
             slide(key("g"), key("g"), wait = 100, picture = "preview-password"); expect("g")
         }
         test("numbers", TYPE_CLASS_NUMBER) {
-            page = Layouts.symbols
-            type("2026"); expect("2026")
+            page = Layouts.number
+            type("2026"); expect("2026"); screenshot("number")
+        }
+        test("phone", TYPE_CLASS_PHONE) {
+            page = Layouts.phone
+            type("+62*0#"); expect("+62*0#"); screenshot("phone")
+        }
+        test("e-mail", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_EMAIL_ADDRESS) {
+            page = Layouts.email
+            type("a@b.id"); expect("a@b.id"); screenshot("email")
+            // ABC goes back to the page with @.
+            tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+            tap(key(KeyType.LETTERS)); page = Layouts.email
+            type("@"); expect("a@b.id@")
+        }
+        test("cursor on the space bar", TYPE_CLASS_TEXT) {
+            set("abc", 3, 3)
+            slideSpace(-60); type("x")
+            until("a cursor further left") { text().length == 4 && text().indexOf('x') in 0..2 && 'x' in text() }
+            slideSpace(110); type("y"); until("a cursor at the end") { text().endsWith("y") && text().length == 5 }
+            // Two emoji of two characters each: the cursor never stops inside one.
+            set("\uD83D\uDE00\uD83D\uDE00", 4, 4)
+            slideSpace(-110); type("x"); expect("x\uD83D\uDE00\uD83D\uDE00")
         }
         test("password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
             type("rahasia"); expect("rahasia")
@@ -238,6 +259,21 @@ class TypingTest : Instrumentation() {
         SystemClock.sleep(320)
     }
 
+    /** Slides [dp] along the space bar in small steps, like a finger. */
+    private fun slideSpace(dp: Int) {
+        val start = SystemClock.uptimeMillis()
+        val space = key(KeyType.SPACE)
+        val distance = dp * targetContext.resources.displayMetrics.density
+        send(start, MotionEvent.ACTION_DOWN, space)
+        for (i in 1..12) {
+            SystemClock.sleep(15)
+            send(start, MotionEvent.ACTION_MOVE, space, dx = distance * i / 12)
+        }
+        send(start, MotionEvent.ACTION_UP, space, dx = distance)
+        waitForIdleSync()
+        SystemClock.sleep(200)
+    }
+
     private fun roll(first: Key, second: Key) {
         val start = SystemClock.uptimeMillis()
         val secondIndex = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
@@ -250,12 +286,12 @@ class TypingTest : Instrumentation() {
         SystemClock.sleep(30)
     }
 
-    private fun send(start: Long, action: Int, vararg keys: Key, firstId: Int = 0) {
+    private fun send(start: Long, action: Int, vararg keys: Key, firstId: Int = 0, dx: Float = 0f) {
         val properties = Array(keys.size) { i ->
             MotionEvent.PointerProperties().apply { id = firstId + i; toolType = MotionEvent.TOOL_TYPE_FINGER }
         }
         val coordinates = Array(keys.size) { i ->
-            MotionEvent.PointerCoords().apply { x = x(keys[i]); y = y(keys[i]); pressure = 1f; size = 1f }
+            MotionEvent.PointerCoords().apply { x = x(keys[i]) + dx; y = y(keys[i]); pressure = 1f; size = 1f }
         }
         val event = MotionEvent.obtain(
             start, SystemClock.uptimeMillis(), action, keys.size, properties, coordinates,

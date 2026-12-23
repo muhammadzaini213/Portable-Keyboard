@@ -21,6 +21,9 @@ class KeyboardLayout(val rows: List<List<Key>>) {
         return row.last()
     }
 
+    /** Letter pages have capitals and take part in Shift. */
+    val hasLetters = rows[0][0].text == "q"
+
     fun find(type: KeyType): Key? {
         for (row in rows) for (key in row) if (key.type == type) return key
         return null
@@ -39,12 +42,35 @@ class KeyboardLayout(val rows: List<List<Key>>) {
 }
 
 object Layouts {
-    val letters = KeyboardLayout(
+    val letters = letters(",")
+
+    /** Letters with @ or / within reach, for e-mail and web address fields. */
+    val email = letters("@")
+    val url = letters("/")
+
+    val number = pad("-", null, ",", ".")
+    val phone = pad("-", "+", "*", "#")
+    val date = pad("/", ":", "-", null)
+
+    /** Big digits. A null is a space bar in that place. */
+    private fun pad(first: String, second: String?, left: String, right: String?) = KeyboardLayout(
+        listOf(
+            Row().chars("123", PAD).keyOrSpace(first, SIDE).keys,
+            Row().chars("456", PAD).keyOrSpace(second, SIDE).keys,
+            Row().chars("789", PAD).add(KeyType.BACKSPACE, SIDE).keys,
+            Row().chars(left, PAD).chars("0", PAD).keyOrSpace(right, PAD).add(KeyType.ENTER, SIDE).keys,
+        )
+    )
+
+    private const val PAD = 2.7f
+    private const val SIDE = 1.9f
+
+    private fun letters(left: String) = KeyboardLayout(
         listOf(
             Row().chars("qwertyuiop").keys,
             Row(0.5f).chars("asdfghjkl").keys,
             Row().add(KeyType.SHIFT, 1.5f).chars("zxcvbnm").add(KeyType.BACKSPACE, 1.5f).keys,
-            bottomRow(KeyType.SYMBOLS),
+            bottomRow(KeyType.SYMBOLS, left),
         )
     )
 
@@ -87,6 +113,9 @@ object Layouts {
             x += width
             return this
         }
+
+        fun keyOrSpace(text: String?, width: Float) =
+            if (text == null) add(KeyType.SPACE, width) else add(KeyType.TEXT, width, text)
 
         fun chars(chars: String, width: Float = 1f): Row {
             for (c in chars) add(KeyType.TEXT, width, c.toString())

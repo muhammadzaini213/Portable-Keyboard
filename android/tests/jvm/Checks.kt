@@ -1,3 +1,5 @@
+import android.text.InputType
+import id.portablekeyboard.app.Fields
 import id.portablekeyboard.app.KeyType
 import id.portablekeyboard.app.KeyboardLayout
 import id.portablekeyboard.app.Layouts
@@ -11,7 +13,8 @@ private fun check(what: String, ok: Boolean) {
 }
 
 private fun layouts() {
-    for ((name, layout) in listOf("letters" to Layouts.letters, "symbols" to Layouts.symbols, "more symbols" to Layouts.moreSymbols)) {
+    for ((name, layout) in listOf("letters" to Layouts.letters, "symbols" to Layouts.symbols, "more symbols" to Layouts.moreSymbols,
+        "e-mail" to Layouts.email, "url" to Layouts.url, "number" to Layouts.number, "phone" to Layouts.phone, "date" to Layouts.date)) {
         check("$name: rows have no gaps inside and fit the width", layout.rows.all { row ->
             row.zipWithNext().all { (a, b) -> Math.abs(a.right - b.x) < 0.001f } &&
                 row.first().x >= 0f && row.last().right <= KeyboardLayout.COLUMNS + 0.001f
@@ -19,8 +22,8 @@ private fun layouts() {
         check("$name: the middle of every key finds that key", layout.rows.withIndex().all { (y, row) ->
             row.all { layout.keyAt(it.x + it.width / 2, y + 0.5f) === it }
         })
-        check("$name: has Backspace, Space and Enter",
-            listOf(KeyType.BACKSPACE, KeyType.SPACE, KeyType.ENTER).all { layout.find(it) != null })
+        check("$name: has Backspace and Enter",
+            listOf(KeyType.BACKSPACE, KeyType.ENTER).all { layout.find(it) != null })
     }
     check("the edge next to a belongs to a", Layouts.letters.keyAt(0f, 1.5f).text == "a")
     check("the edge next to l belongs to l", Layouts.letters.keyAt(9.99f, 1.5f).text == "l")
@@ -54,8 +57,27 @@ private fun shift() {
     after("automatic capitals never unlock", Shift.State.LOCKED) { tap(0); tap(100); auto(false) }
 }
 
+private fun fields() {
+    fun opens(what: String, type: Int, want: KeyboardLayout) = check("$what field", Fields.layout(type) === want)
+
+    opens("plain", InputType.TYPE_CLASS_TEXT, Layouts.letters)
+    opens("e-mail", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, Layouts.email)
+    opens("web address", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, Layouts.url)
+    opens("decimal number", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL, Layouts.number)
+    opens("phone", InputType.TYPE_CLASS_PHONE, Layouts.phone)
+    opens("date", InputType.TYPE_CLASS_DATETIME, Layouts.date)
+    opens("untyped", InputType.TYPE_NULL, Layouts.letters)
+    check("password fields are recognised", listOf(
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+        InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD,
+    ).all { Fields.isPassword(it) } && !Fields.isPassword(InputType.TYPE_CLASS_TEXT))
+}
+
 fun main() {
     layouts()
+    fields()
     shift()
     if (failed > 0) {
         println("$failed failed")

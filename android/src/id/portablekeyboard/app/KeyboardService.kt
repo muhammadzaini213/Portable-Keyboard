@@ -6,6 +6,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 
 /** The keyboard as Android sees it. It never logs keys or text. */
 class KeyboardService : InputMethodService() {
@@ -13,9 +14,12 @@ class KeyboardService : InputMethodService() {
     private val shift = Shift()
     private var view: KeyboardView? = null
 
+    /** Where the ABC key goes back to. */
+    private var home = Layouts.letters
+
     override fun onCreateInputView(): View {
         window?.window?.navigationBarColor = getColorCompat(R.color.bg)
-        return KeyboardView(this, ::onKey, ::onText).also { view = it }
+        return KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard).also { view = it }
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -30,10 +34,8 @@ class KeyboardService : InputMethodService() {
         }
         view.releaseAll()
         shift.reset()
-        view.layout = when (info.inputType and InputType.TYPE_MASK_CLASS) {
-            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> Layouts.symbols
-            else -> Layouts.letters
-        }
+        home = Fields.layout(info.inputType)
+        view.layout = home
         updateShift()
     }
 
@@ -88,7 +90,7 @@ class KeyboardService : InputMethodService() {
             }
             KeyType.SYMBOLS -> showPage(Layouts.symbols)
             KeyType.MORE_SYMBOLS -> showPage(Layouts.moreSymbols)
-            KeyType.LETTERS -> showPage(Layouts.letters)
+            KeyType.LETTERS -> showPage(home)
         }
     }
 
@@ -96,6 +98,33 @@ class KeyboardService : InputMethodService() {
         currentInputConnection?.commitText(text, 1)
         shift.typed()
         view?.shift = shift.state
+    }
+
+    /** Moves the cursor one place per step, to the right when [steps] is positive. */
+    private fun moveCursor(steps: Int) {
+        val right = steps > 0
+        repeat(Math.abs(steps)) {
+            // At the end of the text an arrow key would jump to another field.
+            if (!canMove(right)) return
+            // Arrow keys, because the app knows its emoji and its right-to-left text.
+            sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+        }
+    }
+
+    private fun canMove(right: Boolean): Boolean {
+        val input = currentInputConnection ?: return false
+        val before = input.getTextBeforeCursor(1, 0) ?: return false
+        val after = input.getTextAfterCursor(1, 0) ?: return false
+        val near = before.lastOrNull() ?: after.firstOrNull() ?: return false
+        val rtl = when (Character.getDirectionality(near)) {
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
+            else -> false
+        }
+        return if (right != rtl) after.isNotEmpty() else before.isNotEmpty()
+    }
+
+    private fun chooseKeyboard() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
     }
 
     private fun showPage(page: KeyboardLayout) {
@@ -136,7 +165,7 @@ class KeyboardService : InputMethodService() {
     private fun updateShift() {
         val type = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
         // Symbols have no capitals, and shifted labels would only confuse there.
-        val capital = view?.layout === Layouts.letters && type != InputType.TYPE_NULL &&
+        val capital = view?.layout?.hasLetters == true && type != InputType.TYPE_NULL &&
             (currentInputConnection?.getCursorCapsMode(type) ?: 0) != 0
         shift.auto(capital)
         view?.shift = shift.state
