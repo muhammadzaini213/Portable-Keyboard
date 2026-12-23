@@ -63,7 +63,7 @@ tap "App language"
 tap "Bahasa Indonesia"
 see "Getar saat tombol ditekan"
 $adb exec-out screencap -p > "$out/settings-in.png"
-$adb shell am start -W -n id.portablekeyboard.app/.SetupActivity > /dev/null
+$adb shell input keyevent 4 # back to the setup screen, which was opened in English
 see "1. Aktifkan"
 $adb exec-out screencap -p > "$out/setup-in.png"
 echo "ok    settings and language"
