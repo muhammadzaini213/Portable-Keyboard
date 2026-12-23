@@ -69,6 +69,8 @@ Extras are on the same page. They have no icon of their own and show up the next
 
 > Android warns that a keyboard can collect what is typed. It shows this for every keyboard; this one has no internet permission to send anything with.
 
+**User guide:** [English](docs/Portable-Keyboard-User-Guide.pdf) · [Bahasa Indonesia](docs/Portable-Keyboard-Panduan-Pengguna.pdf) — from installing to the plugins.
+
 ## Roadmap
 
 What comes next is in [spec/ROADMAP.md](spec/ROADMAP.md) and the [milestones](https://github.com/muhammadzaini213/Portable-Keyboard/milestones).
@@ -140,7 +142,7 @@ Portable-Keyboard/
 │       ├── jvm/                     # checks without a phone
 │       └── device/                  # types with the real keyboard in an emulator (CI)
 ├── dictionaries/                    # Indonesian and English word lists, sources and licences
-├── docs/                            # GitHub Pages site
+├── docs/                            # GitHub Pages site, user guide
 ├── plugins/
 │   ├── build-plugin.sh              # builds one plugin APK
 │   ├── clipboard/                   # the Clipboard plugin
