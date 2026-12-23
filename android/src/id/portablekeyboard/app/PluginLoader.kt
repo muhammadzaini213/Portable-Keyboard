@@ -1,0 +1,121 @@
+package id.portablekeyboard.app
+
+import android.content.Context
+import android.content.res.Configuration
+import dalvik.system.PathClassLoader
+import id.portablekeyboard.plugin.Api
+import id.portablekeyboard.plugin.Panel
+import id.portablekeyboard.plugin.PanelFactory
+import id.portablekeyboard.plugin.PanelHost
+import java.util.Locale
+
+/** Runs plugin code inside the keyboard, and switches a plugin off when it fails. */
+class PluginLoader(private val context: Context) {
+    private val prefs = Prefs(context)
+    private val plugins = Plugins(context)
+
+    private class Loaded(val plugin: InstalledPlugin, val factory: PanelFactory, val context: Context)
+    private var loaded: Loaded? = null
+
+    /**
+     * Opens the panel of [packageName] and hands it to [show]. False when the plugin may not be
+     * used or failed; the keyboard itself goes on either way.
+     */
+    fun open(packageName: String, host: PanelHost, show: (Panel) -> Unit): Boolean {
+        // Checked again right before its code runs: the package may have been replaced since.
+        val plugin = plugins.find(packageName)?.takeIf { it.status == PluginStatus.ON } ?: return false
+        return run(plugin) {
+            val ready = loaded?.takeIf { it.plugin.apk == plugin.apk && it.plugin.versionCode == plugin.versionCode }
+                ?: load(plugin).also { loaded = it }
+            show(ready.factory.create(ready.context, host))
+        }
+    }
+
+    fun close(packageName: String, panel: Panel) {
+        val plugin = loaded?.plugin?.takeIf { it.packageName == packageName } ?: return
+        run(plugin) { panel.closed() }
+    }
+
+    /** Calls plugin code. The marker survives if Android has to kill the keyboard meanwhile. */
+    private fun run(plugin: InstalledPlugin, call: () -> Unit): Boolean {
+        prefs.calling = "${plugin.packageName}:${plugin.versionCode}"
+        return try {
+            call()
+            true
+        } catch (e: Throwable) { // also a missing class or a full memory
+            prefs.setCrashed(plugin.packageName, plugin.versionCode)
+            loaded = null
+            false
+        } finally {
+            prefs.calling = ""
+        }
+    }
+
+    private fun load(plugin: InstalledPlugin): Loaded {
+        val loader = PathClassLoader(plugin.apk, OnlyApi(context.classLoader))
+        val factory = loader.loadClass(plugin.entry).getDeclaredConstructor().newInstance() as PanelFactory
+        PluginGuard.loaded[plugin.packageName] = plugin.versionCode
+        var resources = context.createPackageContext(plugin.packageName, 0)
+        if (prefs.language.isNotEmpty()) {
+            val configuration = Configuration(context.resources.configuration)
+            configuration.setLocale(Locale(prefs.language))
+            resources = resources.createConfigurationContext(configuration)
+        }
+        return Loaded(plugin, factory, resources)
+    }
+
+    /**
+     * Shows a plugin Android's classes and the shared [Api], nothing else of the keyboard. The
+     * keyboard's copy of Kotlin's library in particular is cut down to what the keyboard uses.
+     */
+    private class OnlyApi(private val app: ClassLoader) : ClassLoader(Context::class.java.classLoader) {
+        override fun findClass(name: String): Class<*> {
+            if (name.startsWith("id.portablekeyboard.plugin.")) return app.loadClass(name)
+            throw ClassNotFoundException(name)
+        }
+    }
+}
+
+/**
+ * The last resort: a plugin's panel is touched and drawn by Android, where nothing catches its
+ * errors. They end the keyboard, but the plugin is off when Android starts it again.
+ */
+object PluginGuard {
+    /** Package to version code of every plugin whose code is in this process. */
+    val loaded = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** The package whose panel is on the screen. */
+    @Volatile var open: String? = null
+
+    private var watching = false
+
+    fun watch(context: Context) {
+        val prefs = Prefs(context)
+        // The keyboard was killed in the middle of a call, for example because it hung.
+        val calling = prefs.calling
+        if (calling.isNotEmpty()) {
+            prefs.setCrashed(calling.substringBefore(':'), calling.substringAfter(':').toIntOrNull() ?: 0)
+            prefs.calling = ""
+        }
+        if (watching) return
+        watching = true
+        val next = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                blame(error, loaded.keys, open)?.let { prefs.setCrashed(it, loaded[it] ?: 0) }
+            } catch (e: Throwable) {
+                // The first error is the one that matters.
+            }
+            next?.uncaughtException(thread, error)
+        }
+    }
+
+    /** The plugin that caused [error], or null when it was the keyboard's own fault. */
+    fun blame(error: Throwable, loaded: Collection<String>, open: String?): String? {
+        val frames = generateSequence(error) { it.cause }.take(10).flatMap { it.stackTrace.asSequence() }
+            .map { it.className }.toList()
+        loaded.firstOrNull { plugin -> frames.any { it.startsWith("$plugin.") } }?.let { return it }
+        // Only Android's code in the trace, for example while it draws the panel's views.
+        return open.takeIf { frames.none { it.startsWith("id.portablekeyboard.app.") } }
+    }
+}

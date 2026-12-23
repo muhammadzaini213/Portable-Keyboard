@@ -36,4 +36,24 @@
     <string name="clear_learned_text">The keyboard forgets every word it learned from you.</string>
     <string name="clear">Clear</string>
     <string name="credits">Word lists: FrequencyWords by Hermit Dave, made from OpenSubtitles (CC BY-SA 4.0, changed), and SCOWL, copyright 2000-2011 by Kevin Atkinson.</string>
+
+    <string name="plugins">Plugins</string>
+    <string name="plugins_text">Extras such as emoji, as separate downloads</string>
+    <string name="plugins_intro">Extras are separate APKs from the same releases page. They have no internet permission either, and work only when signed with the same key as this keyboard.</string>
+    <string name="plugin_emoji">Emoji</string>
+    <string name="plugin_emoji_text">Emoji by category, and the ones you used last</string>
+    <string name="plugin_missing">Not installed</string>
+    <string name="plugin_on">On, version %s</string>
+    <string name="plugin_off">Off</string>
+    <string name="plugin_crashed">Switched off because it crashed. The keyboard itself is fine.</string>
+    <string name="plugin_old">Made for an older keyboard. Get the new version.</string>
+    <string name="plugin_keyboard_old">Made for a newer keyboard. Update Portable Keyboard.</string>
+    <string name="plugin_other_key">Not used: it is signed with another key, so it does not come from this project.</string>
+    <string name="plugin_get">Open the downloads page</string>
+    <string name="plugin_turn_on">Turn on</string>
+    <string name="plugin_turn_off">Turn off</string>
+    <string name="plugin_try_again">Try again</string>
+    <string name="plugin_remove">Remove in Android\'s settings</string>
+    <string name="plugin_no_browser">No browser found. The address is %s</string>
+    <string name="plugin_failed">The plugin failed and is off now. See Settings, Plugins.</string>
 </resources>

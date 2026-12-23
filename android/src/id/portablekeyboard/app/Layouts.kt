@@ -1,7 +1,7 @@
 package id.portablekeyboard.app
 
 /** What a key does. */
-enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, NUMPAD, LETTERS }
+enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, NUMPAD, LETTERS, EMOJI }
 
 /** One key. [x] and [width] are in units: a keyboard is [KeyboardLayout.COLUMNS] units wide. */
 class Key(val type: KeyType, val text: String, val x: Float, val width: Float) {
@@ -16,13 +16,16 @@ class KeyboardLayout(val rows: List<List<Key>>) {
 
     /** The key at a place: [x] in units, [y] in rows. Never null: gaps belong to the nearest key. */
     fun keyAt(x: Float, y: Float): Key {
-        val row = rows[y.toInt().coerceIn(0, rows.size - 1)]
+        val row = rows[y.toInt().coerceIn(firstRow, rows.size - 1)]
         for (key in row) if (x < key.right) return key
         return row.last()
     }
 
+    /** Rows above this one are empty: a plugin's panel covers them. */
+    val firstRow = rows.indexOfFirst { it.isNotEmpty() }
+
     /** Letter pages have capitals and take part in Shift. */
-    val hasLetters = rows[0][0].text == "q"
+    val hasLetters = rows[firstRow][0].text == "q"
 
     fun find(type: KeyType): Key? {
         for (row in rows) for (key in row) if (key.type == type) return key
@@ -43,6 +46,18 @@ class KeyboardLayout(val rows: List<List<Key>>) {
 
 object Layouts {
     val letters = letters(",")
+
+    /** The same while the Emoji plugin is on. */
+    val lettersWithEmoji = KeyboardLayout(letters.rows.dropLast(1) + listOf(
+        Row().add(KeyType.SYMBOLS, 1.5f).chars(",").add(KeyType.EMOJI, 1f)
+            .add(KeyType.SPACE, 4f).chars(".").add(KeyType.ENTER, 1.5f).keys
+    ))
+
+    /** Under a plugin's panel. The way back is always the keyboard's own. */
+    val panel = KeyboardLayout(listOf(
+        emptyList(), emptyList(), emptyList(),
+        Row().add(KeyType.LETTERS, 1.5f).add(KeyType.SPACE, 5.5f).add(KeyType.BACKSPACE, 1.5f).add(KeyType.ENTER, 1.5f).keys
+    ))
 
     /** Letters with @ or / within reach, for e-mail and web address fields. */
     val email = letters("@")

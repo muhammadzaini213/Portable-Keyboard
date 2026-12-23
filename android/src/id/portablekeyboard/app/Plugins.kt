@@ -1,0 +1,97 @@
+package id.portablekeyboard.app
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import id.portablekeyboard.plugin.Api
+import java.io.File
+
+/** Why a plugin is used or not. */
+enum class PluginStatus {
+    ON, OFF, CRASHED, OLD_PLUGIN, OLD_KEYBOARD, OTHER_KEY;
+
+    companion object {
+        fun of(sameKey: Boolean, api: Int, kind: String, crashed: Boolean, off: Boolean) = when {
+            // First: nothing else a stranger's package says about itself counts.
+            !sameKey -> OTHER_KEY
+            api < Api.VERSION -> OLD_PLUGIN
+            api > Api.VERSION || kind != Api.KIND_PANEL -> OLD_KEYBOARD
+            crashed -> CRASHED
+            off -> OFF
+            else -> ON
+        }
+    }
+}
+
+class InstalledPlugin(
+    val packageName: String,
+    val versionName: String,
+    val versionCode: Int,
+    val apk: String,
+    /** The class to start with, or "" when the plugin is not to be used. */
+    val entry: String,
+    val status: PluginStatus,
+)
+
+/** Finds and checks plugins (spec/PLUGINS.md). No plugin code runs here. */
+class Plugins(private val context: Context) {
+    private val prefs = Prefs(context)
+
+    fun scan(): List<InstalledPlugin> =
+        context.packageManager.queryIntentServices(Intent(Api.ACTION), 0)
+            .mapNotNull { it.serviceInfo?.packageName }
+            .filter { it.startsWith(Api.PACKAGE_PREFIX) }
+            .distinct()
+            .mapNotNull { find(it) }
+            .sortedBy { it.packageName }
+
+    /** The plugin as it is installed at this moment, or null. */
+    fun find(packageName: String): InstalledPlugin? {
+        if (!packageName.startsWith(Api.PACKAGE_PREFIX)) return null
+        val manager = context.packageManager
+        return try {
+            val info = manager.getPackageInfo(packageName, 0)
+            val meta = manager.queryIntentServices(
+                Intent(Api.ACTION).setPackage(packageName), PackageManager.GET_META_DATA,
+            ).firstOrNull()?.serviceInfo?.metaData ?: return null
+            @Suppress("DEPRECATION") val code = info.versionCode
+            val status = PluginStatus.of(
+                sameKey = manager.checkSignatures(context.packageName, packageName) == PackageManager.SIGNATURE_MATCH,
+                api = meta.getInt(Api.META_API, 0),
+                kind = meta.getString(Api.META_KIND).orEmpty(),
+                crashed = prefs.crashedVersion(packageName) == code,
+                off = prefs.isOff(packageName),
+            )
+            InstalledPlugin(
+                packageName, info.versionName.orEmpty(), code,
+                info.applicationInfo?.sourceDir ?: return null,
+                if (status == PluginStatus.ON) meta.getString(Api.META_ENTRY).orEmpty() else "",
+                status,
+            )
+        } catch (e: PackageManager.NameNotFoundException) {
+            null // removed this very moment
+        }
+    }
+
+    companion object {
+        const val EMOJI = Api.PACKAGE_PREFIX + "emoji"
+
+        private fun folder(context: Context) = File(context.noBackupFilesDir, "plugins")
+
+        /** The keyboard's private folder for one plugin. */
+        fun storage(context: Context, packageName: String) =
+            File(folder(context), packageName.removePrefix(Api.PACKAGE_PREFIX)).apply { mkdirs() }
+
+        /** Deletes what removed plugins left behind. Only for a phone that was unlocked. */
+        fun tidy(context: Context) {
+            for (left in folder(context).listFiles().orEmpty()) {
+                try {
+                    context.packageManager.getPackageInfo(Api.PACKAGE_PREFIX + left.name, 0)
+                } catch (e: PackageManager.NameNotFoundException) {
+                    left.deleteRecursively()
+                }
+            }
+        }
+    }
+}

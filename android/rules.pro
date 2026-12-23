@@ -5,3 +5,5 @@
 -dontwarn **
 -keep class id.portablekeyboard.app.** extends android.app.Activity
 -keep class id.portablekeyboard.app.** extends android.app.Service
+# Plugins are compiled against these.
+-keep class id.portablekeyboard.plugin.** { *; }

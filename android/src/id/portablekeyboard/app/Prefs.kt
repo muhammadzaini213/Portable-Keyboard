@@ -44,6 +44,27 @@ class Prefs(context: Context) {
         get() = store.getInt("cleared", 0)
         set(value) = store.edit().putInt("cleared", value).apply()
 
+    // --- Plugins. Written at once (commit): the keyboard may be about to end. ---
+
+    /** "package:version" while plugin code runs, otherwise "". */
+    var calling: String
+        get() = store.getString("plugin.calling", "").orEmpty()
+        set(value) { store.edit().putString("plugin.calling", value).commit() }
+
+    /** The version that crashed, or null. An update gets a new chance. */
+    fun crashedVersion(plugin: String): Int? =
+        if (store.contains("plugin.crashed.$plugin")) store.getInt("plugin.crashed.$plugin", 0) else null
+
+    fun setCrashed(plugin: String, version: Int?) {
+        val edit = store.edit()
+        if (version == null) edit.remove("plugin.crashed.$plugin") else edit.putInt("plugin.crashed.$plugin", version)
+        edit.commit()
+    }
+
+    fun isOff(plugin: String) = store.getBoolean("plugin.off.$plugin", false)
+
+    fun setOff(plugin: String, off: Boolean) = store.edit().putBoolean("plugin.off.$plugin", off).apply()
+
     /** "" follows the system; otherwise "en" or "in". */
     var language: String
         get() = store.getString("language", "").orEmpty()

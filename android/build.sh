@@ -114,7 +114,7 @@ build() {
         @"$OUT/java-sources.txt"
 
     log "kotlinc: app sources"
-    find src -name '*.kt' > "$OUT/kt-sources.txt"
+    find src plugin-api/src -name '*.kt' > "$OUT/kt-sources.txt"
     "$KOTLINC" \
         -jvm-target "$JVM_TARGET" \
         -no-reflect \

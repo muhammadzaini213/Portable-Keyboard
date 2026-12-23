@@ -38,6 +38,7 @@ Every issue and pull request gets at least one of each:
 ```bash
 mise install                 # JDK 21 and Kotlin 2.5 from mise.toml
 cd android && ./build.sh     # needs the Android SDK, build-tools 34 + platform 34, in ANDROID_HOME
+../plugins/build-plugin.sh ../plugins/emoji
 tests/jvm/run.sh             # layouts and Shift, no phone needed
 ```
 

@@ -3,6 +3,7 @@ package id.portablekeyboard.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -34,6 +35,11 @@ class SettingsActivity : Activity() {
             addView(toggle(R.string.correction, R.string.correction_text, prefs.correction) { prefs.correction = it })
             addView(toggle(R.string.learning, R.string.learning_text, prefs.learning) { prefs.learning = it })
             addView(row(getString(R.string.clear_learned), null, null) { askToClear() })
+        })
+        column.addView(ui.card().apply {
+            addView(row(getString(R.string.plugins), getString(R.string.plugins_text), null) {
+                startActivity(Intent(this@SettingsActivity, PluginsActivity::class.java))
+            })
         })
         column.addView(ui.card().apply { addView(language()) })
         column.addView(TextView(this).apply {

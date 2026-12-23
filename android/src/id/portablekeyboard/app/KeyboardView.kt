@@ -77,6 +77,9 @@ class KeyboardView(
     /** How much of the top is see-through and belongs to the app behind. */
     val seeThrough get() = overhang - if (showBar) (BAR_DP * density).toInt() else 0
 
+    /** The space from the top of the bar to the last row, for a plugin's panel. */
+    val panelHeight get() = overhang - seeThrough + (rowHeight * (layout.rows.size - 1)).toInt()
+
     /** Off in password fields, so nobody can read along. */
     var previews = true
 
@@ -484,6 +487,7 @@ class KeyboardView(
             KeyType.MORE_SYMBOLS -> drawText(canvas, "=\\<", labelPaint, color)
             KeyType.NUMPAD -> drawText(canvas, "1234", smallPaint, color)
             KeyType.LETTERS -> drawText(canvas, "ABC", labelPaint, color)
+            KeyType.EMOJI -> drawSmile(canvas, color)
             KeyType.SPACE -> drawSpace(canvas, colorMuted)
             KeyType.SHIFT -> drawShift(canvas, if (shift == Shift.State.ONCE) colorAccent else color)
             KeyType.BACKSPACE -> drawBackspace(canvas, color)
@@ -511,6 +515,14 @@ class KeyboardView(
         iconPaint.style = if (filled) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
         canvas.drawPath(path, iconPaint)
         path.reset()
+    }
+
+    private fun drawSmile(canvas: Canvas, color: Int) {
+        path.addCircle(px(0f), py(0f), 9 * density, Path.Direction.CW)
+        path.addArc(RectF(px(-4.5f), py(-4f), px(4.5f), py(5f)), 20f, 140f)
+        line(-3f, -3f, -3f, -2.5f)
+        line(3f, -3f, 3f, -2.5f)
+        drawPath(canvas, color)
     }
 
     /** Small arrows: slide here to move the cursor. */
