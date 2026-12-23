@@ -1,7 +1,7 @@
 package id.portablekeyboard.app
 
 /** What a key does. */
-enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, LETTERS }
+enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, NUMPAD, LETTERS }
 
 /** One key. [x] and [width] are in units: a keyboard is [KeyboardLayout.COLUMNS] units wide. */
 class Key(val type: KeyType, val text: String, val x: Float, val width: Float) {
@@ -11,7 +11,7 @@ class Key(val type: KeyType, val text: String, val x: Float, val width: Float) {
     val alternatives: String get() = if (type == KeyType.TEXT) Layouts.alternatives[text].orEmpty() else ""
 }
 
-/** Rows of keys (spec/KEYBOARD.md). No Android classes here, so it can be checked without a phone. */
+/** Rows of keys, placed as on Gboard (spec/KEYBOARD.md). No Android classes here, so it can be checked without a phone. */
 class KeyboardLayout(val rows: List<List<Key>>) {
 
     /** The key at a place: [x] in units, [y] in rows. Never null: gaps belong to the nearest key. */
@@ -79,7 +79,8 @@ object Layouts {
             Row().chars("1234567890").keys,
             Row().chars("@#$" + "_&-+()/").keys,
             Row().add(KeyType.MORE_SYMBOLS, 1.5f).chars("*\"':;!?").add(KeyType.BACKSPACE, 1.5f).keys,
-            bottomRow(KeyType.LETTERS),
+            Row().add(KeyType.LETTERS, 1.5f).chars(",").add(KeyType.NUMPAD, 1f)
+                .add(KeyType.SPACE, 4f).chars(".").add(KeyType.ENTER, 1.5f).keys,
         )
     )
 
@@ -92,14 +93,28 @@ object Layouts {
         )
     )
 
+    /** The number pad behind the 1234 key. */
+    val numpad = KeyboardLayout(
+        listOf(
+            Row().chars("+", 1.5f).chars("123", 7f / 3).chars("%", 1.5f).keys,
+            Row().chars("-", 1.5f).chars("456", 7f / 3).add(KeyType.SPACE, 1.5f).keys,
+            Row().chars("*", 1.5f).chars("789", 7f / 3).add(KeyType.BACKSPACE, 1.5f).keys,
+            Row().add(KeyType.LETTERS, 1.5f).chars(",").add(KeyType.SYMBOLS, 4f / 3)
+                .chars("0", 7f / 3).chars("=.", 3.5f / 3).add(KeyType.ENTER, 1.5f).keys,
+        )
+    )
+
     /** Long-press alternatives (spec/KEYBOARD.md). A digit in front is also shown on the key. */
     val alternatives: Map<String, String> = mapOf(
         "q" to "1", "w" to "2", "e" to "3éèêëē", "r" to "4", "t" to "5",
         "y" to "6ýÿ", "u" to "7úùûüū", "i" to "8íìîïī", "o" to "9óòôöõø", "p" to "0",
         "a" to "áàâäãåæ", "s" to "śšß", "c" to "çćč", "n" to "ñń", "z" to "žź",
+        "1" to "¹½⅓¼⅛", "2" to "²⅔", "3" to "³¾⅜", "4" to "⁴", "5" to "⅝", "7" to "⅞", "0" to "ⁿ∅",
         "." to ",?!:;'\"@", "," to ";:'\"",
-        "-" to "–—", "'" to "’‘", "\"" to "”“„«»", "?" to "¿", "!" to "¡",
-        "(" to "[{<", ")" to "]}>", "/" to "\\|", "+" to "±", "*" to "×•", "$" to "€£¥¢",
+        "-" to "_–—·", "'" to "’‘‚‹›", "\"" to "”“„«»", "?" to "¿‽", "!" to "¡",
+        "(" to "[{<", ")" to "]}>", "/" to "\\|", "+" to "±", "*" to "×★†‡", "$" to "€£¥¢₱",
+        "#" to "№", "%" to "‰℅", "=" to "≠≈∞", "<" to "≤‹«", ">" to "≥›»",
+        "•" to "♪♥♠♦♣", "π" to "ΠΩμ", "°" to "′″", "§" to "¶",
     )
 
     private fun bottomRow(page: KeyType, left: String = ",", right: String = ".") = Row()

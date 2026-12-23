@@ -2,6 +2,9 @@
 
 ## Layouts
 
+**The reference for key positions is Google Keyboard (Gboard), English QWERTY.** Keys for things
+this keyboard does not have (voice, translate, GIF) are left out, not replaced.
+
 Letters (rows are 10, 9 and 7 letters wide; the second row is indented by half a key):
 
 ```
@@ -17,7 +20,16 @@ Symbols (`?123`; `ABC` goes back):
 1 2 3 4 5 6 7 8 9 0
 @ # $ _ & - + ( ) /
 =\< * " ' : ; ! ? ⌫
-ABC  ,  space  .  ⏎
+ABC  ,  1234  space  .  ⏎
+```
+
+`1234` opens the number pad:
+
+```
++  1  2  3  %
+-  4  5  6  space
+*  7  8  9  ⌫
+ABC , ?123  0  = .  ⏎
 ```
 
 `=\<` opens the second page; `?123` goes back:
