@@ -1,7 +1,7 @@
 # Review before 1.0
 
 Speed, memory and privacy, reviewed for v0.9.0 in December 2026. The numbers come from emulators
-in CI, **not from a real phone**. The `speed` part of the emulator tests measures them again for
+in CI, except those under [On a real phone](#on-a-real-phone). The `speed` part of the emulator tests measures them again for
 every pull request and fails when a letter takes more than 100 ms or a search 50 ms on average.
 
 ## Speed
@@ -26,6 +26,25 @@ every pull request and fails when a letter takes more than 100 ms or a search 50
 
 - Total PSS from `dumpsys meminfo`, with both dictionaries loaded and no plugin. One measurement each.
 - Of that, the Java heap, which holds the dictionaries, was 5.8 MB and 3.5 MB: within the budget of 8 MB.
+
+## On a real phone
+
+v1.0.0 on a Sony Xperia M2 Dual with Android 8.1, December 2026, next to the keyboard that came
+with the phone (Android's open-source one, `com.android.inputmethod.latin`).
+
+| | Portable Keyboard | The phone's own keyboard |
+|---|---|---|
+| Memory while typing | 15.3 MB | 23.1 MB |
+| Of that, graphics | 3.9 MB | 8.1 MB |
+| Swapped out, not in the numbers above | 5.9 MB | 6.6 MB |
+| APK | 0.39 MB, with Emoji and Clipboard 0.47 MB | 50.3 MB |
+| Android permissions granted | 0 | 11 |
+
+- Memory is total PSS from `dumpsys meminfo`, the average of three rounds, taken in turns after typing "hello" in the search field of Android's settings. The rounds were 14.9 to 15.5 MB and 22.6 to 24.0 MB.
+- Emoji and Clipboard were installed and on.
+- Both keyboards had been running before; neither was started fresh for a round.
+- That field shows no suggestions, so memory with suggestions on screen was not measured.
+- One phone and one other keyboard. It says nothing about Gboard, and on the emulators above the two keyboards were about equal.
 
 ## Privacy
 
@@ -53,7 +72,7 @@ Found and fixed in v0.9.0, first in typing and then in privacy:
 
 ## Not tested
 
-- A real phone, slow or fast, and its vibration and sound.
+- Everyday use on a real phone: speed, vibration, sound, suggestions and the plugins. Only five letters and the memory were tried on one.
 - TalkBack itself; the emulators do not have it. The tests check what the keyboard tells a screen reader.
 - The lock screen on Android 5.0: its emulator does not wake up again once the screen is off. Tested on Android 14.
 - An hour passing on a device; the checks change the time of the file instead.
