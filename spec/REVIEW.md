@@ -44,8 +44,9 @@ Held up: no permissions in any APK, nothing typed or copied goes to the log, pri
 no suggestions, learning, previews or clipboard, and plugins are checked again right before their
 code runs.
 
-Found and fixed in v0.9.0:
+Found and fixed in v0.9.0, first in typing and then in privacy:
 
+- A letter typed right after Backspace could be deleted in its place when the app was busy ([issue 44](https://github.com/muhammadzaini213/Portable-Keyboard/issues/44)).
 - Copied texts stayed longer than an hour when the plugin was off ([issue 40](https://github.com/muhammadzaini213/Portable-Keyboard/issues/40)).
 - Learned words were offered on the lock screen ([issue 41](https://github.com/muhammadzaini213/Portable-Keyboard/issues/41)).
 - A failed write could leave a second file with learned words ([issue 42](https://github.com/muhammadzaini213/Portable-Keyboard/issues/42)).

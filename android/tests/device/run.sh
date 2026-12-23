@@ -171,8 +171,10 @@ exit
 fi
 
 run_suite typing ""
+# This image has no lock screen until it is turned on; Android 5.0 has one, and no such command.
+$adb shell locksettings set-disabled false > /dev/null 2>&1 || true
 $adb shell input keyevent 26
-sleep 2
+sleep 4
 $adb shell input keyevent 26
 sleep 2
 run_suite locked ""
@@ -220,9 +222,9 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
     [[ "$learned" == "pagj tidk tidqk " || "$learned" == "pagj tidk tidqk" ]] || { echo "FAIL  learned words: '$learned'"; exit 1; }
     echo "ok    learned words on disk"
     folder=/data/data/id.portablekeyboard.app/no_backup/plugins/clipboard
-    files="$($adb shell ls $folder $folder/hour | tr -d '\r' | tr '\n' ' ')"
+    files="$($adb shell "ls $folder $folder/hour 2>/dev/null; true" | tr -d '\r' | tr '\n' ' ')"
     [[ "$files" == *pinned.txt* && "$files" != *history.txt* && "$files" != *.new* ]] || { echo "FAIL  clipboard files: '$files'"; exit 1; }
-    clips="$($adb shell "cat $folder/pinned.txt $folder/hour/* 2>/dev/null" | tr -d '\r')"
+    clips="$($adb shell "cat $folder/pinned.txt $folder/hour/* 2>/dev/null; true" | tr -d '\r')"
     [[ "$clips" == *satu* && "$clips" != *dua* && "$clips" != *sandi123* && "$clips" != *privat* && "$clips" != *hapus* ]] \
         || { echo "FAIL  clipboard history on disk: '$clips'"; exit 1; }
     echo "ok    clipboard history on disk"

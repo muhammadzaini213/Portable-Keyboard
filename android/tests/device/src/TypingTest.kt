@@ -636,6 +636,12 @@ class TypingTest : Instrumentation() {
         test("nothing learned in private", message, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
             type("kubernetes kubernetes "); expect("kubernetes kubernetes ")
         }
+        test("backspace before a letter in a busy app") {
+            type("abc"); expect("abc")
+            activity.field.post { SystemClock.sleep(700) }
+            tap(key(KeyType.BACKSPACE)); type("x"); expect("abx")
+            SystemClock.sleep(300); expect("abx")
+        }
         test("search speed") { speed() }
         test("new line", sentences) {
             type("a"); tap(key(KeyType.ENTER)); type("b"); expect("A\nB")

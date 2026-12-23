@@ -68,6 +68,7 @@ ABC  <  space  >  ⏎
 - There are no dead gaps: a touch between two keys goes to the nearest one.
 - Backspace acts on touch down and repeats while held (first after 400 ms, then every 50 ms). It deletes the selection if there is one, and never half an emoji.
 - A cancelled gesture types nothing.
+- Backspace, arrows and Enter reach the app as key events. What is typed next waits until the app has handled them, so nothing overtakes them.
 
 ## Long press and previews
 

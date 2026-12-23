@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -393,6 +394,27 @@ class KeyboardService : InputMethodService() {
         view?.shift = shift.state
     }
 
+    /** A key event is still on its way through the app. */
+    private var keySent = false
+
+    private fun sendKey(code: Int) {
+        sendDownUpKeyEvents(code)
+        keySent = true
+    }
+
+    /**
+     * The app puts a key event at the end of its queue once more, so text sent right after it would
+     * overtake it. The first answer comes when the event is in that queue, the second when it is done.
+     */
+    override fun getCurrentInputConnection(): InputConnection? {
+        val input = super.getCurrentInputConnection()
+        if (keySent) {
+            keySent = false
+            repeat(2) { input?.getTextBeforeCursor(1, 0) }
+        }
+        return input
+    }
+
     // --- Words --------------------------------------------------------------
 
     private fun setWord(next: String) {
@@ -490,7 +512,7 @@ class KeyboardService : InputMethodService() {
             return
         }
         // The app deletes: it knows its selection, and what counts as one emoji.
-        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        sendKey(KeyEvent.KEYCODE_DEL)
         if (word.isNotEmpty()) setWord(word.dropLast(1))
     }
 
@@ -592,7 +614,7 @@ class KeyboardService : InputMethodService() {
             // At the end of the text an arrow key would jump to another field.
             if (!canMove(right)) return
             // Arrow keys, because the app knows its emoji and its right-to-left text.
-            sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+            sendKey(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
         }
     }
 
@@ -623,7 +645,7 @@ class KeyboardService : InputMethodService() {
         when {
             info?.actionLabel != null && info.actionId != 0 -> input.performEditorAction(info.actionId)
             info != null && action(info) != null -> input.performEditorAction(action(info)!!)
-            else -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            else -> sendKey(KeyEvent.KEYCODE_ENTER)
         }
     }
 
