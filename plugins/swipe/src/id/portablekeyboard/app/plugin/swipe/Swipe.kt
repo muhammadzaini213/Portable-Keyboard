@@ -238,7 +238,7 @@ class Swipe : SwipeReader {
         private const val FAR = 1e9f
 
         /** Nothing further off is a guess worth making. */
-        private const val MOST = 260f
+        private const val MOST = 450f
 
         // What a distance of one key costs, squared: at a letter in between, at the first and the last
         // one, and for each key of the way from one letter to the next.
