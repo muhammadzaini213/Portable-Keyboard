@@ -14,7 +14,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/dex"
 
 # The keyboard's own files: the test finds the keys with Layouts.kt and times the search.
 kotlinc -jvm-target 11 -no-reflect -include-runtime -classpath "$JAR" -d "$OUT/test.jar" \
-    tests/device/src/*.kt src/id/portablekeyboard/app/{Layouts,Dictionary,Suggester,Learned}.kt
+    tests/device/src/*.kt src/id/portablekeyboard/app/{Layouts,Dictionary,Suggester,Learned,Size}.kt
 "$BT/aapt2" link -I "$JAR" --manifest tests/device/AndroidManifest.xml -o "$OUT/unsigned.apk"
 "$BT/d8" --min-api 21 --lib "$JAR" --output "$OUT/dex" "$OUT/test.jar" 2>&1 | grep -E '^Error' || true
 (cd "$OUT/dex" && zip -q ../unsigned.apk classes*.dex)

@@ -3,6 +3,7 @@ package id.portablekeyboard.test
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
+import android.app.UiAutomation
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,11 +12,13 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.text.InputType.*
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
@@ -25,6 +28,7 @@ import id.portablekeyboard.app.Key
 import id.portablekeyboard.app.KeyType
 import id.portablekeyboard.app.KeyboardLayout
 import id.portablekeyboard.app.Layouts
+import id.portablekeyboard.app.Side
 import id.portablekeyboard.app.Suggester
 import java.io.File
 
@@ -40,6 +44,7 @@ private const val HAND = "\uD83D\uDC4B"
 class TypingTest : Instrumentation() {
     private lateinit var activity: FieldActivity
     private var suite = ""
+    private var arguments: Bundle? = null
     private val emojiPage = Layouts.letters(Layouts.latin, emoji = true)
     private val board = Rect()
     private var page = Layouts.letters
@@ -48,6 +53,7 @@ class TypingTest : Instrumentation() {
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        this.arguments = arguments
         suite = arguments?.getString("suite") ?: "typing"
         start()
     }
@@ -64,6 +70,10 @@ class TypingTest : Instrumentation() {
             "emoji" -> emoji()
             "language" -> language()
             "clipboard" -> clipboard()
+            "access" -> access()
+            "hand" -> hand()
+            "small", "tablet", "tablet-landscape" -> screen(suite)
+            "theme" -> theme(arguments!!.getString("name")!!, arguments!!.getString("color")!!)
             else -> throw IllegalArgumentException(suite)
         }
         finish(if (failed == 0) Activity.RESULT_OK else 1, Bundle().apply {
@@ -220,6 +230,147 @@ class TypingTest : Instrumentation() {
         test("no clipboard sign for a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
             waitForPlugin(); type("a"); screenshot("clipboard-password"); expect("a")
         }
+    }
+
+    /** What TalkBack does: it reads the nodes and asks for clicks. TalkBack itself is not on these emulators. */
+    private fun access() {
+        fun nodes(): List<AccessibilityNodeInfo> {
+            for (window in uiAutomation.windows) {
+                if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+                val view = find(window.root) ?: continue
+                return (0 until view.childCount).mapNotNull { view.getChild(it) }
+            }
+            return emptyList()
+        }
+        fun node(label: String): AccessibilityNodeInfo {
+            var found: AccessibilityNodeInfo? = null
+            until("the key '$label'") { found = nodes().find { it.contentDescription?.toString() == label }; found != null }
+            return found!!
+        }
+        fun click(label: String) {
+            if (!node(label).performAction(AccessibilityNodeInfo.ACTION_CLICK)) throw AssertionError("no click on $label")
+        }
+
+        test("every key can be read and has its place") {
+            node("q")
+            val all = nodes()
+            val labels = all.map { it.contentDescription.toString() }
+            for (row in Layouts.letters.rows) for (key in row) {
+                if (key.type != KeyType.TEXT) continue
+                val bounds = Rect().also { node(key.text).getBoundsInScreen(it) }
+                if (!bounds.contains(x(key).toInt(), y(key).toInt())) throw AssertionError("${key.text} is at $bounds")
+            }
+            if (all.size != Layouts.letters.rows.sumOf { it.size } || labels.any { it.isEmpty() }) throw AssertionError("$labels")
+            for (label in listOf("Shift", "Hapus", "Simbol", "Spasi", "Baris baru")) if (label !in labels) throw AssertionError("no $label in $labels")
+            if (Build.VERSION.SDK_INT >= 29 && !all.all { it.isTextEntryKey }) throw AssertionError("not text entry keys")
+        }
+        test("typing with clicks", TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE) {
+            click("h"); expect("h"); click("a"); expect("ha")
+            click("Spasi"); expect("ha "); click("Shift"); click("B"); expect("ha B"); click("Hapus"); expect("ha ")
+            click("Simbol"); click("@"); expect("ha @"); click("Huruf"); click("e"); expect("ha @e")
+            click("Hapus"); click("Hapus")
+            for (c in "selmat") click("$c")
+            click("selamat"); expect("ha selamat ")
+        }
+        test("alternatives are actions") {
+            val action = node("e").actionList.find { it.label == "é" } ?: throw AssertionError("no é: ${node("e").actionList}")
+            node("e").performAction(action.id); expect("é")
+        }
+        test("a finger exploring the keys") {
+            val key = key("k")
+            val event = uiAutomation.executeAndWaitForEvent({
+                val now = SystemClock.uptimeMillis()
+                send(now, MotionEvent.ACTION_HOVER_ENTER, key)
+                send(now, MotionEvent.ACTION_HOVER_MOVE, key)
+            }, { it.eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER && it.contentDescription == "k" }, 5000)
+            event.recycle()
+            // Exploring types nothing by itself; the screen reader asks for that.
+            send(SystemClock.uptimeMillis(), MotionEvent.ACTION_HOVER_EXIT, key)
+            SystemClock.sleep(300); expect("")
+        }
+        val password = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
+        test("a password, not to be spoken", password) {
+            // Since Android 8 the screen reader decides that.
+            val hidden = Build.VERSION.SDK_INT < 26
+            if (hidden) node("Titik") else node("q")
+            if (nodes().any { it.contentDescription.toString() == "q" } == hidden) throw AssertionError("the letters are ${if (hidden) "" else "not "}there")
+        }
+        shell("settings put secure speak_password 1")
+        test("a password that may be spoken", password) { node("q"); click("q"); expect("q") }
+        shell("settings put secure speak_password 0")
+    }
+
+    private fun hand() {
+        val metrics = targetContext.resources.displayMetrics
+        /** Moves [board] to where the keys should be now. */
+        fun keys(side: Side) {
+            SystemClock.sleep(500); findKeyboard()
+            if (side == Side.FULL) return
+            val width = Math.min(board.width() * 0.8f, 400 * metrics.density).toInt()
+            if (side == Side.LEFT) board.right = board.left + width else board.left = board.right - width
+        }
+        /** A button beside the keys: 0 above, 1 below. */
+        fun button(side: Side, index: Int) {
+            val all = targetContext.resources.displayMetrics.widthPixels
+            val x = if (side == Side.LEFT) (board.right + all) / 2f else board.left / 2f
+            touch(x, board.top + board.height() * (0.2f + 0.6f * index))
+        }
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        test("one-handed, and to the other side", message) {
+            type("qp"); hold(key(KeyType.ENTER), 1000); keys(Side.RIGHT)
+            type("qp "); expect("qpqp "); screenshot("hand-right")
+            type("selmat"); SystemClock.sleep(400); suggestion(1); expect("qpqp selamat ")
+            slide(key("e"), key("r"), wait = 600); expect("qpqp selamat é")
+            set("", 0, 0); button(Side.RIGHT, 0); keys(Side.LEFT)
+            type("qpm"); expect("qpm"); screenshot("hand-left")
+        }
+        uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        SystemClock.sleep(2000)
+        test("sideways it is still full", message) {
+            type("qpm"); expect("qpm"); screenshot("sideways")
+            hold(key(KeyType.ENTER), 1000); keys(Side.RIGHT); type("qpm"); expect("qpmqpm"); screenshot("sideways-hand")
+            button(Side.RIGHT, 1); keys(Side.FULL); type("qpm"); expect("qpmqpmqpm")
+        }
+        uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        SystemClock.sleep(2000)
+        test("and upright still left", message) {
+            keys(Side.LEFT); type("qpm"); expect("qpm")
+            button(Side.LEFT, 1); keys(Side.FULL); type("qpm"); expect("qpmqpm")
+        }
+        uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+    }
+
+    /** run.sh has changed the size of the screen. */
+    private fun screen(name: String) {
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        val home = if (name == "small") Layouts.letters else Layouts.tablet(Layouts.latin)
+        test("letters on: $name", message) {
+            page = home
+            type("qpalzm,."); expect("qpalzm,."); screenshot("screen-$name")
+            tap(key(KeyType.SHIFT)); type("a"); tap(key(KeyType.BACKSPACE)); type("b"); expect("qpalzm,.b")
+            tap(key(KeyType.SYMBOLS)); page = Layouts.symbols; type("1"); tap(key(KeyType.LETTERS)); page = home
+            type("a"); expect("qpalzm,.b1a")
+            slide(key("e"), key("e"), wait = 600); expect("qpalzm,.b1a3")
+        }
+        test("room for the app: $name", message) {
+            val all = targetContext.resources.displayMetrics.heightPixels
+            val part = (board.height() + BAR_DP * targetContext.resources.displayMetrics.density) / all
+            if (part > 0.65f) throw AssertionError("the keyboard takes $part of the screen")
+        }
+        test("numbers on: $name", TYPE_CLASS_NUMBER) { page = Layouts.number; type("2026"); expect("2026") }
+    }
+
+    private fun theme(name: String, color: String) = test("theme $name") {
+        screenshot("theme-$name")
+        val picture = uiAutomation.takeScreenshot()
+        val seen = String.format("%06X", picture.getPixel(board.left + 1, board.bottom - 2) and 0xFFFFFF)
+        if (seen != color) throw AssertionError("the background is $seen, not $color")
+        type("a"); expect("a")
+    }
+
+    private fun shell(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        SystemClock.sleep(300)
     }
 
     /** The keyboard looks for plugins right after it opens. */

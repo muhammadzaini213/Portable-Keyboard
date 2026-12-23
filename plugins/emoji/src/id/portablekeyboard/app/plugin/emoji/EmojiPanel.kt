@@ -28,7 +28,9 @@ class EmojiPanel(private val context: Context, private val host: PanelHost, priv
     private val recent = Recent(try { if (file.exists()) file.readText() else "" } catch (e: IOException) { "" })
     private var changed = false
 
-    private val columns = Math.max(6, metrics.widthPixels / dp(CELL_DP))
+    private var columns = columns(metrics.widthPixels)
+    private fun columns(width: Int) = Math.max(6, width / dp(CELL_DP))
+
     /** What the grid shows. "" fills up the last row of a category. */
     private var cells: List<String> = emptyList()
     /** The first cell of each tab. */
@@ -41,7 +43,16 @@ class EmojiPanel(private val context: Context, private val host: PanelHost, priv
     }
     private val grid = GridView(context)
     private val adapter = Cells()
-    private val root = FrameLayout(context)
+    private val root = object : FrameLayout(context) {
+        override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+            // A one-handed keyboard is narrower than the screen.
+            if (columns(width) != columns) post {
+                columns = columns(width)
+                grid.numColumns = columns
+                fill()
+            }
+        }
+    }
 
     init {
         ICONS.forEachIndexed { index, (name, icon) ->

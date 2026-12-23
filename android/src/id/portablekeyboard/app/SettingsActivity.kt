@@ -31,6 +31,23 @@ class SettingsActivity : Activity() {
             addView(toggle(R.string.previews, R.string.previews_text, prefs.previews) { prefs.previews = it })
         })
         column.addView(ui.card().apply {
+            val themes = arrayOf(R.string.theme_gold, R.string.theme_dark, R.string.theme_light, R.string.language_system)
+            addView(choice(R.string.theme, themes.map { getString(it) }, Palette.THEMES.indexOf(prefs.theme)) {
+                prefs.theme = Palette.THEMES[it]
+            })
+            val heights = Size.HEIGHTS.split(' ')
+            val sides = listOf(R.string.off, R.string.side_left, R.string.side_right).map { getString(it) }
+            for ((landscape, title) in listOf(false to R.string.height_upright, true to R.string.height_sideways)) {
+                addView(choice(title, heights.map { "$it%" }, heights.indexOf("${prefs.height(landscape)}")) {
+                    prefs.setHeight(landscape, heights[it].toInt())
+                })
+            }
+            for ((landscape, title) in listOf(false to R.string.one_handed_upright, true to R.string.one_handed_sideways)) {
+                addView(choice(title, sides, prefs.side(landscape).ordinal) { prefs.setSide(landscape, Side.values()[it]) })
+            }
+            addView(ui.text(R.string.one_handed_text, 13f, R.color.muted))
+        })
+        column.addView(ui.card().apply {
             addView(toggle(R.string.suggestions, R.string.suggestions_text, prefs.suggestions) { prefs.suggestions = it })
             addView(toggle(R.string.correction, R.string.correction_text, prefs.correction) { prefs.correction = it })
             addView(toggle(R.string.learning, R.string.learning_text, prefs.learning) { prefs.learning = it })
@@ -82,20 +99,30 @@ class SettingsActivity : Activity() {
         val values = arrayOf("", "en", "in")
         // Languages are named in themselves, so they can be found from any language.
         val names = arrayOf(getString(R.string.language_system), "English", "Bahasa Indonesia")
-        val current = values.indexOf(prefs.language).coerceAtLeast(0)
-        return row(getString(R.string.language), names[current], null) {
+        return choice(R.string.language, names.toList(), values.indexOf(prefs.language)) {
+            prefs.language = values[it]
+            recreate()
+        }
+    }
+
+    /** A row with the chosen name below its title, which opens the list of names. */
+    private fun choice(title: Int, names: List<String>, chosen: Int, choose: (Int) -> Unit): View {
+        var current = chosen.coerceAtLeast(0)
+        val detail = TextView(this)
+        return row(getString(title), names[current], null, detail) {
             AlertDialog.Builder(this)
-                .setTitle(R.string.language)
-                .setSingleChoiceItems(names, current) { dialog, which ->
+                .setTitle(title)
+                .setSingleChoiceItems(names.toTypedArray(), current) { dialog, which ->
                     dialog.dismiss()
-                    prefs.language = values[which]
-                    recreate()
+                    current = which
+                    detail.text = names[which]
+                    choose(which)
                 }
                 .show()
         }
     }
 
-    private fun row(title: String, detail: String?, end: View?, onClick: () -> Unit) = LinearLayout(this).apply {
+    private fun row(title: String, detail: String?, end: View?, detailView: TextView = TextView(this), onClick: () -> Unit) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = ui.dp(56)
         setPadding(0, ui.dp(6), 0, ui.dp(6))
@@ -106,7 +133,7 @@ class SettingsActivity : Activity() {
                 textSize = 16f
                 setTextColor(getColorCompat(R.color.text))
             })
-            if (detail != null) addView(TextView(context).apply {
+            if (detail != null) addView(detailView.apply {
                 text = detail
                 textSize = 13f
                 setTextColor(getColorCompat(R.color.muted))

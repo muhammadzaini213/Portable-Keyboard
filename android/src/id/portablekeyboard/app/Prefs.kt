@@ -39,6 +39,20 @@ class Prefs(context: Context) {
         get() = store.getBoolean("learning", true)
         set(value) = store.edit().putBoolean("learning", value).apply()
 
+    /** One of Palette.THEMES. */
+    var theme: String
+        get() = store.getString("theme", "").orEmpty().ifEmpty { Palette.THEMES[0] }
+        set(value) = store.edit().putString("theme", value).apply()
+
+    /** The height of the keys in percent, for each way the phone is held. */
+    fun height(landscape: Boolean) = store.getInt("height.$landscape", 100)
+
+    fun setHeight(landscape: Boolean, percent: Int) = store.edit().putInt("height.$landscape", percent).apply()
+
+    fun side(landscape: Boolean): Side = Side.values().getOrElse(store.getInt("side.$landscape", 0)) { Side.FULL }
+
+    fun setSide(landscape: Boolean, side: Side) = store.edit().putInt("side.$landscape", side.ordinal).apply()
+
     /** Goes up when the user clears the learned words, so a running keyboard forgets them too. */
     var cleared: Int
         get() = store.getInt("cleared", 0)

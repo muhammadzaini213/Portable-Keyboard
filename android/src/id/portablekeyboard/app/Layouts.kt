@@ -102,6 +102,31 @@ object Layouts {
         ))
     }
 
+    /**
+     * The letter page of a tablet, as Gboard has it: Backspace and Enter end the upper rows, there
+     * is a Shift on each side, and comma and full stop stand next to the letters.
+     */
+    fun tablet(alphabet: Alphabet, left: String = ",", emoji: Boolean = false, language: Boolean = false): KeyboardLayout {
+        val (first, second, third) = alphabet.rows
+        val columns = maxOf(first.length + 1, second.length + 1, third.length + 4)
+        val unit = KeyboardLayout.COLUMNS / columns
+        val room = columns - second.length
+        val indent = if (room >= 2) 0.5f else 0f
+        val shift = (columns - third.length - 2) / 2f * unit
+        val bottom = Row().add(KeyType.SYMBOLS, 1.5f * unit)
+        if (emoji) bottom.add(KeyType.EMOJI, unit)
+        if (language) bottom.add(KeyType.LANGUAGE, unit)
+        // The comma has its place above.
+        bottom.chars(if (left == ",") "/" else left, unit)
+        bottom.add(KeyType.SPACE, KeyboardLayout.COLUMNS - bottom.end - 2.5f * unit).chars("-", unit).add(KeyType.SYMBOLS, 1.5f * unit)
+        return KeyboardLayout(listOf(
+            Row().letters(first, unit, alphabet).add(KeyType.BACKSPACE, (columns - first.length) * unit).keys,
+            Row(indent * unit).letters(second, unit, alphabet).add(KeyType.ENTER, (room - indent) * unit).keys,
+            Row().add(KeyType.SHIFT, shift).letters(third, unit, alphabet).chars(",.", unit).add(KeyType.SHIFT, shift).keys,
+            bottom.keys,
+        ))
+    }
+
     /** Under a plugin's panel. The way back is always the keyboard's own. */
     val panel = KeyboardLayout(listOf(
         emptyList(), emptyList(), emptyList(),
@@ -172,6 +197,7 @@ object Layouts {
         .add(page, 1.5f).chars(left).add(KeyType.SPACE, 5f).chars(right).add(KeyType.ENTER, 1.5f).keys
 
     private class Row(private var x: Float = 0f) {
+        val end get() = x
         val keys = ArrayList<Key>()
 
         fun add(type: KeyType, width: Float, text: String = ""): Row {

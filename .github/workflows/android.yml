@@ -86,7 +86,7 @@ jobs:
 
   # The real keyboard, used with real touches on the oldest and the newest supported Android.
   type:
-    name: Type on Android ${{ matrix.android }}
+    name: Android ${{ matrix.android }}, ${{ matrix.part }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -94,8 +94,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: "5.0", api: 21 }
-          - { android: "14", api: 34 }
+          - { android: "5.0", api: 21, part: typing }
+          - { android: "14", api: 34, part: typing }
+          - { android: "5.0", api: 21, part: comfort }
+          - { android: "14", api: 34, part: comfort }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,10 +110,10 @@ jobs:
         run: android/tests/device/emulator.sh ${{ matrix.api }}
       - name: Type
         timeout-minutes: 12
-        run: android/tests/device/run.sh apk/PortableKeyboard-debug.apk apk/device out
+        run: android/tests/device/run.sh apk/PortableKeyboard-debug.apk apk/device out ${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: typing-android-${{ matrix.api }}
+          name: ${{ matrix.part }}-android-${{ matrix.api }}
           path: out
           retention-days: 7

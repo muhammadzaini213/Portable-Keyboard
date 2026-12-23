@@ -1,5 +1,8 @@
 import android.text.InputType
 import id.portablekeyboard.app.Alphabet
+import id.portablekeyboard.app.Palette
+import id.portablekeyboard.app.Side
+import id.portablekeyboard.app.Size
 import id.portablekeyboard.app.Dictionary
 import id.portablekeyboard.app.Fields
 import id.portablekeyboard.app.KeyType
@@ -252,7 +255,64 @@ private fun spanish() {
     check("Spanish: the accented word is offered", "está" in suggester.suggest("esta").shown)
 }
 
+private fun sizes() {
+    fun size(width: Float, screen: Int, landscape: Boolean = false, tablet: Boolean = false, percent: Int = 100, side: Side = Side.FULL) =
+        Size.of(width, screen, landscape, tablet, 42, percent, side)
+    check("size: the usual rows", size(411f, 860).row == 54f && size(860f, 380, landscape = true).row == 40f && size(800f, 1200, tablet = true).row == 60f)
+    check("size: the chosen height", size(411f, 860, percent = 130).row in 70f..70.3f && size(411f, 860, percent = 80).row in 43f..43.3f)
+    check("size: a small phone in landscape keeps 40% for the app", listOf(80, 100, 130).all { size(533f, 296, landscape = true, percent = it).row * 4 + 42 <= 296 * 0.6f + 0.1f })
+    val right = size(360f, 640, side = Side.RIGHT)
+    check("size: one-handed", right.width == 288f && right.left == 72f && size(360f, 640, side = Side.LEFT).left == 0f &&
+        size(1280f, 800, true, true, side = Side.RIGHT).let { it.width == 400f && it.left == 880f })
+    check("size: room for the buttons beside", listOf(320f, 360f, 411f, 1280f).all { it - size(it, 600, side = Side.LEFT).width >= 48f })
+}
+
+private fun tablets() {
+    val spanish = Alphabet.read(File("../plugins/spanish/assets/layout.txt").readLines())!!
+    val widest = Alphabet("X", listOf("abcdefghijkl", "abcdefghijkl", "abcdefghi"), emptyMap())
+    for (alphabet in listOf(Layouts.latin, spanish, widest)) for (more in listOf(false, true)) {
+        val page = Layouts.tablet(alphabet, "@", emoji = more, language = more)
+        val fits = page.rows.all { row ->
+            Math.abs(row.last().right - KeyboardLayout.COLUMNS) < 0.01f && row.all { it.width > 0.5f } &&
+                row.zipWithNext().all { (a, b) -> Math.abs(a.right - b.x) < 0.01f }
+        }
+        check("tablet page of '${alphabet.name}' fits, extra keys: $more", fits && page.hasLetters &&
+            page.rows.flatten().count { it.type == KeyType.SHIFT } == 2 && page.find("@") != null &&
+            page.rows[1].last().type == KeyType.ENTER && page.rows[0].last().type == KeyType.BACKSPACE)
+    }
+}
+
+/** WCAG: (lighter + 0.05) / (darker + 0.05). */
+private fun contrast(a: Int, b: Int): Double {
+    fun light(color: Int): Double {
+        fun part(shift: Int): Double {
+            val c = (color shr shift and 0xFF) / 255.0
+            return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
+    }
+    val (low, high) = listOf(light(a), light(b)).sorted()
+    return (high + 0.05) / (low + 0.05)
+}
+
+private fun themes() {
+    for ((name, p) in listOf("gold" to Palette.GOLD, "dark" to Palette.DARK, "light" to Palette.LIGHT)) {
+        // Every pair that is drawn as text on a key, on the bar or in a panel.
+        val pairs = mapOf(
+            "text on bg" to (p.text to p.bg), "text on panel" to (p.text to p.panel), "text on panel2" to (p.text to p.panel2),
+            "text on pressed" to (p.text to p.pressed), "muted on bg" to (p.muted to p.bg), "muted on panel2" to (p.muted to p.panel2),
+            "accent on bg" to (p.accent to p.bg), "on accent" to (p.onAccent to p.accent),
+        )
+        val low = pairs.filter { contrast(it.value.first, it.value.second) < 4.5 }.keys
+        check("contrast of $name is at least 4.5:1" + if (low.isEmpty()) "" else ", but not $low", low.isEmpty())
+        check("the Shift sign of $name can be seen (3:1)", contrast(p.accent, p.panel) >= 3)
+    }
+}
+
 fun main() {
+    sizes()
+    tablets()
+    themes()
     clipboard()
     spanish()
     plugins()

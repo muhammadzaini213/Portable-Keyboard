@@ -61,4 +61,40 @@
     <string name="plugin_clipboard_text">What you copied in the last hour, and what you pinned. Kept on this phone only. Passwords marked as such are left out.</string>
     <string name="plugin_spanish">Español</string>
     <string name="plugin_spanish_text">Spanish letters and suggestions. A globe key changes the language. Word list: FrequencyWords by Hermit Dave, made from OpenSubtitles (CC BY-SA 4.0, changed).</string>
+
+    <string name="theme">Theme</string>
+    <string name="theme_gold">Dark gold</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="height_upright">Height, phone upright</string>
+    <string name="height_sideways">Height, phone sideways</string>
+    <string name="one_handed">One-handed</string>
+    <string name="one_handed_upright">One-handed, phone upright</string>
+    <string name="one_handed_sideways">One-handed, phone sideways</string>
+    <string name="one_handed_text">Holding Enter turns one-handed on and off too.</string>
+    <string name="off">Off</string>
+    <string name="side_left">Left</string>
+    <string name="side_right">Right</string>
+
+    <!-- Read out by TalkBack. -->
+    <string name="key_space">Space</string>
+    <string name="key_shift">Shift</string>
+    <string name="key_shift_on">Shift on</string>
+    <string name="key_caps_lock">Caps lock on</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_symbols">Symbols</string>
+    <string name="key_more_symbols">More symbols</string>
+    <string name="key_numpad">Number pad</string>
+    <string name="key_letters">Letters</string>
+    <string name="key_language">Next language</string>
+    <string name="key_new_line">New line</string>
+    <string name="key_go">Go</string>
+    <string name="key_search">Search</string>
+    <string name="key_send">Send</string>
+    <string name="key_done">Done</string>
+    <string name="key_previous">Previous</string>
+    <string name="key_hidden">Dot</string>
+    <string name="key_to_left">Move to the left</string>
+    <string name="key_to_right">Move to the right</string>
+    <string name="key_full_width">Full width</string>
 </resources>

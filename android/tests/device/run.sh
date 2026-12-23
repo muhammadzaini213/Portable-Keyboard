@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Types with the keyboard on the one connected emulator and saves screenshots.
 #
-# Usage: ./run.sh KEYBOARD.apk TEST_DIR OUTPUT_DIR   (TEST_DIR: see build.sh)
+# Usage: ./run.sh KEYBOARD.apk TEST_DIR OUTPUT_DIR PART   (TEST_DIR: see build.sh)
+#
+# PART is "typing" (typing and plugins) or "comfort" (TalkBack, sizes, themes). They need nothing
+# from each other, so CI runs them side by side.
 #
 # Emulators only: it changes the current keyboard.
 set -euo pipefail
@@ -9,6 +12,8 @@ adb="${ADB:-$ANDROID_HOME/platform-tools/adb} -e"
 IME=id.portablekeyboard.app/.KeyboardService
 TEST=id.portablekeyboard.test
 out="$3"
+part="$4"
+[[ "$part" == typing || "$part" == comfort ]] || { echo "error: no part $part" >&2; exit 1; }
 mkdir -p "$out"
 
 $adb install -r "$1"
@@ -53,7 +58,7 @@ see() { # waits until this text is on the screen
 }
 tap() { # taps the middle of the first thing with this text, further down if need be
     local b
-    for _ in 1 2 3; do
+    for _ in 1 2 3 4 5; do
         dump
         if grep -q "text=\"$1\"" "$screen"; then break; fi
         $adb shell input swipe 540 1400 540 700 400
@@ -77,6 +82,64 @@ echo "ok    settings and language"
 
 $adb logcat -c || true
 run_suite() { $adb shell am instrument -w -e suite "$1" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1$2.txt"; }
+collect() { # the log and the pictures
+    $adb logcat -d > "$3/logcat.txt" || true
+    for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
+        $adb exec-out run-as "$TEST" cat "files/$name" > "$3/$name"
+    done
+}
+judge() { # fails when any suite did
+    local failed=""
+    for result in "$out"/result-*.txt; do
+        grep -q "result=PASSED" "$result" || { echo "FAIL  $(basename "$result")"; failed=1; }
+    done
+    [[ -z "$failed" ]]
+}
+
+if [[ "$part" == comfort ]]; then
+run_suite access ""
+run_suite hand ""
+
+# Themes. The app speaks Indonesian since the check above.
+theme() { # NAME, its row in Settings, the colour behind the keys
+    if [[ -n "$2" ]]; then
+        $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
+        sleep 1
+        tap "Tema"
+        tap "$2"
+        [[ "$1" != light ]] || $adb exec-out screencap -p > "$out/settings-theme.png"
+        $adb shell input keyevent 3
+    fi
+    $adb shell am instrument -w -e suite theme -e name "$1" -e color "$3" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-theme-$1.txt"
+}
+theme light "Terang" E4E6E9
+theme dark "Gelap" 1F1F1F
+theme system "Sama dengan HP" E4E6E9
+if [[ "$($adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]]; then
+    $adb shell cmd uimode night yes > /dev/null
+    sleep 2
+    theme night "" 1F1F1F
+    $adb shell cmd uimode night no > /dev/null
+fi
+theme gold "Emas gelap" 1B1B1B
+
+# Other screens: a small phone held sideways, and a tablet both ways.
+screen() { # SUITE SIZE DENSITY
+    $adb shell wm size "$2"
+    $adb shell wm density "$3"
+    sleep 5
+    run_suite "$1" ""
+}
+screen small 800x480 240
+screen tablet 1600x2560 320
+screen tablet-landscape 2560x1600 320
+$adb shell wm size reset
+$adb shell wm density reset
+collect
+judge
+exit
+fi
+
 run_suite typing ""
 
 # Plugins: one with another key, one that crashes, and the real one. All have the same package name.
@@ -113,10 +176,7 @@ run_suite no-emoji -removed
 $adb install "$2/clipboard.apk"
 run_suite clipboard ""
 
-$adb logcat -d > "$3/logcat.txt" || true
-for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
-    $adb exec-out run-as "$TEST" cat "files/$name" > "$3/$name"
-done
+collect
 
 # The learned words: exactly those the test insisted on, nothing from the private field.
 if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > /dev/null; then
@@ -139,7 +199,4 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
 else
     echo "skip  learned words on disk: this emulator has no root"
 fi
-for result in "$out"/result-*.txt; do
-    grep -q "result=PASSED" "$result" || { echo "FAIL  $(basename "$result")"; failed=1; }
-done
-[[ -z "${failed:-}" ]]
+judge
