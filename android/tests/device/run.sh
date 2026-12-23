@@ -88,7 +88,7 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
     dump
     grep -q 'text="Hapus kata yang dipelajari"' "$screen" || $adb shell input swipe 200 500 200 100 300
     tap "Hapus kata yang dipelajari"
-    tap "Hapus"
+    tap "H[Aa][Pp][Uu][Ss]" # some Androids show buttons in capitals
     left="$($adb shell ls /data/data/id.portablekeyboard.app/no_backup | tr -d '\r')"
     [[ "$left" != *learned* ]] || { echo "FAIL  clear learned words: '$left' is still there"; exit 1; }
     echo "ok    clear learned words"
