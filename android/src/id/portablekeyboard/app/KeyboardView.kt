@@ -20,6 +20,7 @@ class KeyboardView(
     private val onAlternative: (String) -> Unit,
     private val onCursor: (Int) -> Unit,
     private val onLongSpace: () -> Unit,
+    private val onPress: (KeyType) -> Unit,
 ) : View(context) {
 
     enum class EnterIcon { NEW_LINE, GO, SEARCH, SEND, DONE, PREVIOUS }
@@ -161,6 +162,7 @@ class KeyboardView(
         val finger = Finger(key, units(event.getX(index)))
         fingers.put(event.getPointerId(index), finger)
         hold(finger)
+        onPress(key.type)
         if (!key.typesOnLift) {
             onKey(key)
             if (key.type == KeyType.BACKSPACE) {

@@ -38,6 +38,8 @@
 
 **Cursor on the space bar:** slide to move it — hold to switch to another keyboard.
 
+**A few settings:** vibration, sound, key previews and the app language (English or Indonesian). That is all.
+
 **Old phones too:** Android 5.0 and newer.
 
 **Extras are plugins (planned):** emoji, clipboard history and more languages come as separate APKs — install only what gets used.
@@ -102,7 +104,11 @@ Portable-Keyboard/
 │   │   ├── Layouts.kt               # letter and symbol pages
 │   │   ├── Fields.kt                # which page a text field gets
 │   │   ├── Shift.kt                 # once, locked, off, automatic capitals
-│   │   └── SetupActivity.kt         # turn on, choose, try
+│   │   ├── Feedback.kt              # vibration and sound
+│   │   ├── Prefs.kt                 # settings
+│   │   ├── SetupActivity.kt         # turn on, choose, try
+│   │   ├── SettingsActivity.kt      # vibration, sound, previews, language
+│   │   └── Ui.kt                    # views shared by both screens
 │   └── tests/
 │       ├── jvm/                     # checks without a phone
 │       └── device/                  # types with the real keyboard in an emulator (CI)

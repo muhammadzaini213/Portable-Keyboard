@@ -1,0 +1,93 @@
+package id.portablekeyboard.app
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+
+/** Settings. The keyboard reads them each time it opens. */
+class SettingsActivity : Activity() {
+    private val ui by lazy { Ui(this) }
+    private val prefs by lazy { Prefs(this) }
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.localized())
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val column = ui.column()
+        column.addView(ui.title(R.string.settings).also { it.setPadding(0, 0, 0, ui.dp(20)) })
+        column.addView(ui.card().apply {
+            addView(toggle(R.string.vibrate, R.string.vibrate_text, prefs.vibrate) { prefs.vibrate = it })
+            addView(toggle(R.string.sound, null, prefs.sound) { prefs.sound = it })
+            addView(toggle(R.string.previews, R.string.previews_text, prefs.previews) { prefs.previews = it })
+        })
+        column.addView(ui.card().apply { addView(language()) })
+        column.addView(TextView(this).apply {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            @Suppress("DEPRECATION")
+            text = getString(R.string.version, "${info.versionName}+${info.versionCode}")
+            textSize = 13f
+            setTextColor(getColorCompat(R.color.muted))
+        })
+        setContentView(ScrollView(this).apply { addView(column) })
+    }
+
+    private fun toggle(title: Int, detail: Int?, on: Boolean, change: (Boolean) -> Unit): View {
+        val switch = Switch(this).apply {
+            isChecked = on
+            // The whole row is the switch; TalkBack reads it as one.
+            isClickable = false
+            isFocusable = false
+        }
+        return row(getString(title), detail?.let { getString(it) }, switch) {
+            switch.toggle()
+            change(switch.isChecked)
+        }
+    }
+
+    private fun language(): View {
+        val values = arrayOf("", "en", "in")
+        // Languages are named in themselves, so they can be found from any language.
+        val names = arrayOf(getString(R.string.language_system), "English", "Bahasa Indonesia")
+        val current = values.indexOf(prefs.language).coerceAtLeast(0)
+        return row(getString(R.string.language), names[current], null) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.language)
+                .setSingleChoiceItems(names, current) { dialog, which ->
+                    dialog.dismiss()
+                    prefs.language = values[which]
+                    recreate()
+                }
+                .show()
+        }
+    }
+
+    private fun row(title: String, detail: String?, end: View?, onClick: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = ui.dp(56)
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = title
+                textSize = 16f
+                setTextColor(getColorCompat(R.color.text))
+            })
+            if (detail != null) addView(TextView(context).apply {
+                text = detail
+                textSize = 13f
+                setTextColor(getColorCompat(R.color.muted))
+            })
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        if (end != null) addView(end)
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    }
+}

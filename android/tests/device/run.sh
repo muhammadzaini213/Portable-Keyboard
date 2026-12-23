@@ -35,6 +35,28 @@ $adb shell ime enable "$IME"
 setup enabled 1
 $adb shell ime set "$IME"
 setup ready 2
+
+# Settings: rows can be tapped, and the language changes both screens at once.
+$adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
+dump() { $adb shell uiautomator dump /data/local/tmp/s.xml > /dev/null; $adb shell cat /data/local/tmp/s.xml; }
+tap() { # taps the middle of the first thing with this text
+    local b
+    b="$(dump | grep -oE "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')"
+    read -r x1 y1 x2 y2 <<< "$b"
+    [[ -n "${y2:-}" ]] || { echo "FAIL  '$1' is not on the screen"; exit 1; }
+    $adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+    sleep 1
+}
+$adb exec-out screencap -p > "$out/settings.png"
+tap "App language"
+tap "Bahasa Indonesia"
+dump | grep -q "Getar saat tombol ditekan" || { echo "FAIL  Indonesian settings"; exit 1; }
+$adb exec-out screencap -p > "$out/settings-in.png"
+$adb shell am start -W -n id.portablekeyboard.app/.SetupActivity > /dev/null
+dump | grep -q "Aktifkan" || { echo "FAIL  Indonesian setup screen"; exit 1; }
+$adb exec-out screencap -p > "$out/setup-in.png"
+echo "ok    settings and language"
+
 $adb logcat -c || true
 $adb shell am instrument -w "$TEST/.TypingTest" | tr -d '\r' | tee "$3/result.txt"
 $adb logcat -d > "$3/logcat.txt" || true
