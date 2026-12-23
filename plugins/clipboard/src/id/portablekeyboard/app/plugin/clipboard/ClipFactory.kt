@@ -3,6 +3,7 @@ package id.portablekeyboard.app.plugin.clipboard
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import id.portablekeyboard.plugin.Api
 import id.portablekeyboard.plugin.ClipboardListener
 import id.portablekeyboard.plugin.Panel
 import id.portablekeyboard.plugin.PanelFactory
@@ -10,10 +11,48 @@ import id.portablekeyboard.plugin.PanelHost
 import java.io.File
 import java.io.IOException
 
+/** Pinned texts in one file, and the others where the keyboard deletes them even when this plugin is off. */
+private class Files(folder: File) {
+    private val lasting = File(folder, "pinned.txt")
+    private val hourly = File(File(folder, Api.HOUR_FOLDER), "clips.txt")
+
+    /** Everything in one, up to version 1.0.0. */
+    private val old = File(folder, "history.txt")
+
+    fun read() = listOf(old, lasting, hourly).joinToString("\n") {
+        try { if (it.exists()) it.readText() else "" } catch (e: IOException) { "" }
+    }
+
+    fun write(history: History) {
+        write(lasting, history.lasting())
+        write(hourly, history.hourly())
+        old.delete()
+        File(old.path + ".new").delete()
+    }
+
+    private fun write(file: File, text: String) {
+        val next = File(file.path + ".new")
+        try {
+            if (text.isEmpty()) {
+                file.delete()
+                return
+            }
+            file.parentFile?.mkdirs()
+            next.writeText(text)
+            if (!next.renameTo(file)) file.delete()
+        } catch (e: IOException) {
+            // A full disk: what was deleted in the panel must not stay there.
+            file.delete()
+        } finally {
+            next.delete()
+        }
+    }
+}
+
 /** The entry named in the manifest. It holds the history while the keyboard runs. */
 class ClipFactory : PanelFactory, ClipboardListener {
     private val handler = Handler(Looper.getMainLooper())
-    private var file: File? = null
+    private var files: Files? = null
     var history = History()
         private set
 
@@ -39,26 +78,13 @@ class ClipFactory : PanelFactory, ClipboardListener {
     }
 
     private fun load(host: PanelHost) {
-        if (file == null) {
-            val file = File(host.storage(), "history.txt")
-            history = History(try { if (file.exists()) file.readText() else "" } catch (e: IOException) { "" })
-            this.file = file
-        }
+        if (files == null) files = Files(host.storage()).also { history = History(it.read()) }
         if (history.expire(System.currentTimeMillis())) changed() else schedule()
     }
 
     /** Saves and shows the history after any change. */
     fun changed() {
-        val file = file ?: return
-        try {
-            file.parentFile?.mkdirs()
-            val next = File(file.path + ".new")
-            next.writeText(history.text())
-            next.renameTo(file)
-        } catch (e: IOException) {
-            // A full disk: what is deleted here must not stay there.
-            file.delete()
-        }
+        files?.write(history)
         schedule()
         panel?.show()
     }

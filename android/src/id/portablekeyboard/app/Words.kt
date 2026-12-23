@@ -17,6 +17,12 @@ class Words(private val context: Context, private val show: (Suggestions) -> Uni
     private val store = WordStore(context)
     private var request = 0
 
+    /** The phone is locked: whoever holds it must not see what the owner taught the keyboard. */
+    @Volatile var locked = false
+
+    /** Stays empty. */
+    private val nothing = Learned()
+
     /** Only used under its own lock: Space may ask from the main thread. */
     @Volatile private var suggester: Suggester? = null
 
@@ -61,7 +67,7 @@ class Words(private val context: Context, private val show: (Suggestions) -> Uni
 
     private fun find(word: String): Suggestions {
         val suggester = suggester ?: return Suggestions.NONE
-        return synchronized(suggester) { suggester.suggest(word, store.learned) }
+        return synchronized(suggester) { suggester.suggest(word, if (locked) nothing else store.learned) }
     }
 
     /** A word was finished and left as it is. */

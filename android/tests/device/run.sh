@@ -3,8 +3,8 @@
 #
 # Usage: ./run.sh KEYBOARD.apk TEST_DIR OUTPUT_DIR PART   (TEST_DIR: see build.sh)
 #
-# PART is "typing" (typing and plugins) or "comfort" (TalkBack, sizes, themes). They need nothing
-# from each other, so CI runs them side by side.
+# PART is "typing" (typing and plugins), "comfort" (TalkBack, sizes, themes) or "speed" (time and
+# memory). They need nothing from each other, so CI runs them side by side.
 #
 # Emulators only: it changes the current keyboard.
 set -euo pipefail
@@ -13,7 +13,7 @@ IME=id.portablekeyboard.app/.KeyboardService
 TEST=id.portablekeyboard.test
 out="$3"
 part="$4"
-[[ "$part" == typing || "$part" == comfort ]] || { echo "error: no part $part" >&2; exit 1; }
+[[ "$part" == typing || "$part" == comfort || "$part" == speed ]] || { echo "error: no part $part" >&2; exit 1; }
 mkdir -p "$out"
 
 $adb install -r "$1"
@@ -140,7 +140,42 @@ judge
 exit
 fi
 
+if [[ "$part" == speed ]]; then
+$adb shell dumpsys gfxinfo id.portablekeyboard.app reset > /dev/null || true
+run_suite latency ""
+$adb shell dumpsys gfxinfo id.portablekeyboard.app > "$out/gfxinfo.txt" || true
+memory() { # IME, package: the memory of a keyboard after typing a while, in KB
+    local used
+    $adb shell am start -W -n "$TEST/.FieldActivity" --ei type 1 > /dev/null
+    sleep 8
+    $adb shell dumpsys meminfo "$1" > "$out/meminfo-$1.txt"
+    used="$(grep -E '^ *TOTAL' "$out/meminfo-$1.txt" | head -1 | grep -oE '[0-9]+' | head -1)"
+    echo "measure memory of $1: $used KB" | tee -a "$out/measured.txt"
+    $adb shell input keyevent 3
+}
+memory id.portablekeyboard.app
+# The keyboard that comes with Android, for comparison.
+other="$($adb shell ime list -a -s | tr -d '\r' | grep -i latin | head -1 || true)"
+if [[ -n "$other" ]]; then
+    $adb shell ime enable "$other"
+    $adb shell ime set "$other"
+    sleep 2
+    memory "${other%%/*}"
+    $adb shell ime set "$IME"
+fi
+$adb shell cat /proc/meminfo | head -1 | tee -a "$out/measured.txt"
+$adb shell cat /proc/cpuinfo | grep -c ^processor | sed 's/^/processors: /' | tee -a "$out/measured.txt"
+collect
+judge
+exit
+fi
+
 run_suite typing ""
+$adb shell input keyevent 26
+sleep 2
+$adb shell input keyevent 26
+sleep 2
+run_suite locked ""
 
 # Plugins: one with another key, one that crashes, and the real one. All have the same package name.
 EMOJI=id.portablekeyboard.app.plugin.emoji
@@ -184,7 +219,10 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
     learned="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/learned.txt | tr -d '\r' | tr '\n' ' ')"
     [[ "$learned" == "pagj tidk tidqk " || "$learned" == "pagj tidk tidqk" ]] || { echo "FAIL  learned words: '$learned'"; exit 1; }
     echo "ok    learned words on disk"
-    clips="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/plugins/clipboard/history.txt | tr -d '\r')"
+    folder=/data/data/id.portablekeyboard.app/no_backup/plugins/clipboard
+    files="$($adb shell ls $folder $folder/hour | tr -d '\r' | tr '\n' ' ')"
+    [[ "$files" == *pinned.txt* && "$files" != *history.txt* && "$files" != *.new* ]] || { echo "FAIL  clipboard files: '$files'"; exit 1; }
+    clips="$($adb shell "cat $folder/pinned.txt $folder/hour/* 2>/dev/null" | tr -d '\r')"
     [[ "$clips" == *satu* && "$clips" != *dua* && "$clips" != *sandi123* && "$clips" != *privat* && "$clips" != *hapus* ]] \
         || { echo "FAIL  clipboard history on disk: '$clips'"; exit 1; }
     echo "ok    clipboard history on disk"

@@ -1,5 +1,6 @@
 import android.text.InputType
 import id.portablekeyboard.app.Alphabet
+import id.portablekeyboard.app.Kept
 import id.portablekeyboard.app.Palette
 import id.portablekeyboard.app.Side
 import id.portablekeyboard.app.Size
@@ -203,6 +204,8 @@ private fun plugins() {
         recent.list.size == 48 && Recent(recent.text()).list == recent.list)
 }
 
+private fun saved(history: History) = history.lasting() + "\n" + history.hourly()
+
 private fun clipboard() {
     val hour = History.KEEP_MS
     var now = 1_000_000_000L
@@ -210,11 +213,11 @@ private fun clipboard() {
     fun texts() = history.clips.map { it.text }
     history.copied("satu", now, now); history.copied("dua\n\ttiga\\n", now + 1, now + 1)
     check("clipboard: the newest first", texts() == listOf("dua\n\ttiga\\n", "satu"))
-    check("clipboard: survives saving", History(history.text()).let { h -> h.clips.map { it.text } == texts() && h.text() == history.text() })
+    check("clipboard: survives saving", History(saved(history)).let { h -> h.clips.map { it.text } == texts() && saved(h) == saved(history) })
     check("clipboard: the same report twice is one copy", !history.copied("dua\n\ttiga\\n", now + 1, now + 9) && !history.copied("dua\n\ttiga\\n", 0, now + 9))
     history.delete(history.clips[0])
     check("clipboard: a deleted text stays away", !history.copied("dua\n\ttiga\\n", now + 1, now + 9) && texts() == listOf("satu") &&
-        !History(history.text()).copied("dua\n\ttiga\\n", now + 1, now + 9))
+        !History(saved(history)).copied("dua\n\ttiga\\n", now + 1, now + 9))
     check("clipboard: until it is copied again", history.copied("dua\n\ttiga\\n", now + 10, now + 10) && texts().size == 2)
     history.pin(history.clips[1], now)
     check("clipboard: pinned first", texts()[0] == "satu" && history.clips[0].pinned)
@@ -225,11 +228,12 @@ private fun clipboard() {
     check("clipboard: copied again, still pinned", history.clips.single().pinned)
     history.paused = true
     history.copied("diam", now + 1, now + 1)
-    check("clipboard: nothing is kept while paused", texts() == listOf("satu") && History(history.text()).paused)
+    check("clipboard: nothing is kept while paused", texts() == listOf("satu") && History(saved(history)).paused)
     history.paused = false
     check("clipboard: nor afterwards", !history.copied("diam", now + 1, now + 2))
     for (i in 1..80) history.copied("$i", now + 10 + i, now + 10 + i)
     check("clipboard: at most 50, and the pinned", history.clips.size == 51 && texts()[1] == "80")
+    check("clipboard: only pinned texts are in the file that stays", "satu" in history.lasting() && "80" !in history.lasting().substringAfter("seen").substringAfter('\n') && "satu" !in history.hourly())
     history.clear()
     check("clipboard: clearing leaves the pinned", texts() == listOf("satu"))
     check("clipboard: a broken file is no problem", History("clip\nclip\tx\tab\\\nseen\tq\n\u0000\n").clips.size == 1)
@@ -309,7 +313,27 @@ private fun themes() {
     }
 }
 
+private fun kept() {
+    val folder = java.nio.file.Files.createTempDirectory("kept").toFile()
+    val now = System.currentTimeMillis()
+    val hour = File(folder, "hour").apply { mkdirs() }
+    fun file(name: String, age: Long) = File(hour, name).apply { writeText("x"); setLastModified(now - age) }
+    val fresh = file("fresh", 50 * 60_000L); val old = file("old", 61 * 60_000L); val future = file("future", -120 * 60_000L)
+    val outside = File(folder, "pinned.txt").apply { writeText("x"); setLastModified(now - 1_000_000_000L) }
+    Kept.expire(hour, now)
+    check("kept: files of an hour ago are deleted, others stay", fresh.exists() && !old.exists() && !future.exists() && outside.exists())
+    Kept.expire(File(folder, "missing"), now)
+    val words = File(folder, "words.txt"); val draft = File(folder, "words.txt.new")
+    check("kept: written in one step", Kept.write(words, "satu") && words.readText() == "satu" && !draft.exists())
+    val blocked = File(folder, "blocked").apply { mkdirs(); File(this, "a").writeText("x") } // cannot be replaced by a file
+    check("kept: a failed write leaves no second file", !Kept.write(blocked, "dua") && !File(folder, "blocked.new").exists())
+    draft.writeText("tiga"); Kept.delete(words)
+    check("kept: deleting takes the second file too", !words.exists() && !draft.exists())
+    folder.deleteRecursively()
+}
+
 fun main() {
+    kept()
     sizes()
     tablets()
     themes()

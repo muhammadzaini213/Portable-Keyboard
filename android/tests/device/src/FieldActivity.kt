@@ -2,6 +2,7 @@ package id.portablekeyboard.test
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -13,6 +14,8 @@ class FieldActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION") // for the test on the lock screen
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         field = EditText(this).apply {
             inputType = intent.getIntExtra("type", 0)
             imeOptions = intent.getIntExtra("ime", EditorInfo.IME_ACTION_UNSPECIFIED)

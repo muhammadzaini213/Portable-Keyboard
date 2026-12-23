@@ -98,6 +98,8 @@ jobs:
           - { android: "14", api: 34, part: typing }
           - { android: "5.0", api: 21, part: comfort }
           - { android: "14", api: 34, part: comfort }
+          - { android: "5.0", api: 21, part: speed, machine: slow }
+          - { android: "14", api: 34, part: speed, machine: slow }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,7 +109,7 @@ jobs:
           name: PortableKeyboard
           path: apk
       - name: Start the emulator
-        run: android/tests/device/emulator.sh ${{ matrix.api }}
+        run: android/tests/device/emulator.sh ${{ matrix.api }} ${{ matrix.machine }}
       - name: Type
         timeout-minutes: 12
         run: android/tests/device/run.sh apk/PortableKeyboard-debug.apk apk/device out ${{ matrix.part }}

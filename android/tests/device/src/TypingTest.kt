@@ -3,6 +3,7 @@ package id.portablekeyboard.test
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
+import android.app.KeyguardManager
 import android.app.UiAutomation
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -15,13 +16,16 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PersistableBundle
 import android.os.SystemClock
+import android.text.Editable
 import android.text.InputType.*
+import android.text.TextWatcher
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import id.portablekeyboard.app.Alphabet
 import id.portablekeyboard.app.Dictionary
 import id.portablekeyboard.app.Key
@@ -31,6 +35,7 @@ import id.portablekeyboard.app.Layouts
 import id.portablekeyboard.app.Side
 import id.portablekeyboard.app.Suggester
 import java.io.File
+import java.util.Locale
 
 /** KeyboardView.OVERHANG_DP: the see-through space above the keys. */
 private const val OVERHANG_DP = 56
@@ -72,6 +77,8 @@ class TypingTest : Instrumentation() {
             "clipboard" -> clipboard()
             "access" -> access()
             "hand" -> hand()
+            "locked" -> locked()
+            "latency" -> latency()
             "small", "tablet", "tablet-landscape" -> screen(suite)
             "theme" -> theme(arguments!!.getString("name")!!, arguments!!.getString("color")!!)
             else -> throw IllegalArgumentException(suite)
@@ -232,16 +239,96 @@ class TypingTest : Instrumentation() {
         }
     }
 
+    /** Everything a screen reader sees on the keyboard. */
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        for (window in uiAutomation.windows) {
+            if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+            val view = find(window.root)?.takeIf { it.refresh() } ?: continue
+            return (0 until view.childCount).mapNotNull { view.getChild(it) }
+        }
+        return emptyList()
+    }
+
+    /** After "typing", which taught the keyboard "tidqk". run.sh has locked the phone. */
+    private fun locked() {
+        fun offered() = nodes().any { it.contentDescription?.toString() == "tidqk" }
+        fun isLocked() = (targetContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        test("no learned words on the lock screen", message) {
+            if (!isLocked()) throw AssertionError("the phone is not locked")
+            type("tidq"); SystemClock.sleep(1000); screenshot("locked")
+            if (nodes().none { it.contentDescription?.toString() == "tidak" }) throw AssertionError("no suggestions at all")
+            if (offered()) throw AssertionError("tidqk is offered")
+        }
+        shell("input keyevent 82"); shell("wm dismiss-keyguard"); SystemClock.sleep(2000)
+        test("learned words after unlocking", message) {
+            if (isLocked()) throw AssertionError("the phone is still locked")
+            type("tidq"); until("tidqk on the bar") { offered() }
+        }
+    }
+
+    /** How fast a letter arrives in the app, from lifting the finger. spec/REVIEW.md has the results. */
+    private fun latency() {
+        val message = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE
+        var arrived = 0L
+        fun watch() = runOnMainSync {
+            activity.field.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { arrived = System.nanoTime() }
+            })
+        }
+        /** Milliseconds from lifting the finger to the last change of the text. */
+        fun time(key: Key): Double {
+            val start = SystemClock.uptimeMillis()
+            send(start, MotionEvent.ACTION_DOWN, key)
+            SystemClock.sleep(60)
+            arrived = 0
+            val lift = System.nanoTime()
+            send(start, MotionEvent.ACTION_UP, key)
+            until("a letter") { arrived != 0L }
+            SystemClock.sleep(90)
+            return (arrived - lift) / 1e6
+        }
+        fun sum(name: String, times: List<Double>): Double {
+            val sorted = times.sorted()
+            val middle = sorted[sorted.size / 2]
+            report(String.format(Locale.ROOT, "measure %s: median %.1f ms, 95%% within %.1f ms, slowest %.1f ms (%d keys)",
+                name, middle, sorted[sorted.size * 95 / 100], sorted.last(), sorted.size))
+            return middle
+        }
+        test("a letter arrives in time", message) {
+            watch(); type("saya "); SystemClock.sleep(1000) // the dictionaries are there
+            val letters = ArrayList<Double>(); val spaces = ArrayList<Double>()
+            for (word in "selamat pagi dunia hari ini kita belajar mengetik cepat dengan keyboard kecil yagn ringan sekali".split(' ')) {
+                for (c in word) letters.add(time(key("$c")))
+                spaces.add(time(key(KeyType.SPACE)))
+            }
+            val plain = sum("letters", letters)
+            sum("space, with the correction", spaces)
+            if (plain > 100) throw AssertionError("too slow")
+        }
+        test("the keyboard opens in time", message) {
+            val times = ArrayList<Double>()
+            val manager = targetContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            fun shown() = uiAutomation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            repeat(10) {
+                runOnMainSync { manager.hideSoftInputFromWindow(activity.field.windowToken, 0) }
+                until("no keyboard") { !shown() }
+                SystemClock.sleep(700)
+                val start = System.nanoTime()
+                runOnMainSync { manager.showSoftInput(activity.field, 0) }
+                while (!shown()) { SystemClock.sleep(5); if (System.nanoTime() - start > 5e9) throw AssertionError("it did not open") }
+                times.add((System.nanoTime() - start) / 1e6)
+                SystemClock.sleep(700)
+            }
+            sum("opening again", times)
+        }
+        test("search speed") { speed() }
+    }
+
     /** What TalkBack does: it reads the nodes and asks for clicks. TalkBack itself is not on these emulators. */
     private fun access() {
-        fun nodes(): List<AccessibilityNodeInfo> {
-            for (window in uiAutomation.windows) {
-                if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
-                val view = find(window.root) ?: continue
-                return (0 until view.childCount).mapNotNull { view.getChild(it) }
-            }
-            return emptyList()
-        }
         fun node(label: String): AccessibilityNodeInfo {
             var found: AccessibilityNodeInfo? = null
             until("the key '$label'") { found = nodes().find { it.contentDescription?.toString() == label }; found != null }
