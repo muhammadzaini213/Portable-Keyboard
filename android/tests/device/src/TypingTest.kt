@@ -257,8 +257,10 @@ class TypingTest : Instrumentation() {
             val labels = all.map { it.contentDescription.toString() }
             for (row in Layouts.letters.rows) for (key in row) {
                 if (key.type != KeyType.TEXT) continue
-                val bounds = Rect().also { node(key.text).getBoundsInScreen(it) }
-                if (!bounds.contains(x(key).toInt(), y(key).toInt())) throw AssertionError("${key.text} is at $bounds")
+                // The keyboard may still settle above the navigation bar; its nodes have to follow.
+                until("${key.text} in its place") {
+                    Rect().also { node(key.text).getBoundsInScreen(it) }.contains(x(key).toInt(), y(key).toInt())
+                }
             }
             if (all.size != Layouts.letters.rows.sumOf { it.size } || labels.any { it.isEmpty() }) throw AssertionError("$labels")
             for (label in listOf("Shift", "Hapus", "Simbol", "Spasi", "Baris baru")) if (label !in labels) throw AssertionError("no $label in $labels")
@@ -270,6 +272,7 @@ class TypingTest : Instrumentation() {
             click("Simbol"); click("@"); expect("ha @"); click("Huruf"); click("e"); expect("ha @e")
             click("Hapus"); click("Hapus")
             for (c in "selmat") click("$c")
+            SystemClock.sleep(500) // the search; "selma" already offered the same word
             click("selamat"); expect("ha selamat ")
         }
         test("alternatives are actions") {
