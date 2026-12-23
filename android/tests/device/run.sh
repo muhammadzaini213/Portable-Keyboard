@@ -151,7 +151,7 @@ if [[ "$part" == guide-* ]]; then # the pictures of the user guide, see docs/use
 lang="${part#guide-}"
 guide() { $adb shell am instrument -w -e suite "$1" -e lang "$lang" -e name "${2:-none}" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1${2:-}.txt"; }
 picture() { sleep 1; $adb exec-out screencap -p > "$out/guide-$1.png"; }
-open() { $adb shell am start -W -n "id.portablekeyboard.app/.$1" > /dev/null; sleep 2; }
+open() { $adb shell am start -W --activity-clear-task -n "id.portablekeyboard.app/.$1" > /dev/null; sleep 2; }
 if [[ "$lang" == en ]]; then
     open SettingsActivity
     tap "Bahasa aplikasi"
