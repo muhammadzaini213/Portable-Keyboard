@@ -78,6 +78,7 @@ What comes next is in [spec/ROADMAP.md](spec/ROADMAP.md) and the [milestones](ht
 | [KEYBOARD.md](spec/KEYBOARD.md) | layouts, touch, Shift, theme |
 | [SUGGESTIONS.md](spec/SUGGESTIONS.md) | suggestions, correction, dictionaries |
 | [PLUGINS.md](spec/PLUGINS.md) | how plugins are checked and loaded |
+| [REVIEW.md](spec/REVIEW.md) | speed, memory and privacy: measurements and findings |
 
 ## Installation
 

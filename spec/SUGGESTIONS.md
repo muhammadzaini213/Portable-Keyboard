@@ -76,4 +76,5 @@ The highest weight lets the search skip branches that cannot win.
 - A word is learned when it has been typed twice and left as it is, or at once when its own suggestion is tapped or a correction is undone.
 - A word typed only once is remembered in memory, never saved.
 - Up to 5000 words in the app's private storage, never backed up. Settings has an off switch and a clear button.
+- While the phone is locked, learned words are not offered and nothing is learned.
 - Never learned: anything from fields without suggestions or with `IME_FLAG_NO_PERSONALIZED_LEARNING`, and words with digits or signs.

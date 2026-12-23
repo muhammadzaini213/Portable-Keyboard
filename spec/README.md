@@ -11,6 +11,7 @@ changes the behaviour.
 | [KEYBOARD.md](KEYBOARD.md) | Layouts, touch handling, Shift, the Enter key, theme, sizes |
 | [SUGGESTIONS.md](SUGGESTIONS.md) | Suggestions, correction, dictionaries, learned words |
 | [PLUGINS.md](PLUGINS.md) | Plugin packages: how they are found, checked, loaded and switched off |
+| [REVIEW.md](REVIEW.md) | Speed, memory and privacy: what was measured and found |
 
 ## Ground rules
 
