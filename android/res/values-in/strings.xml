@@ -14,4 +14,14 @@
     <string name="setup_try_hint">Ketik sesuatu di sini</string>
     <string name="setup_privacy">Portable Keyboard tidak punya izin internet. Yang kamu ketik tetap di HP ini.</string>
     <string name="setup_no_settings">HP ini tidak punya daftar keyboard. Cari di Setelan, bagian Bahasa dan masukan.</string>
+
+    <string name="settings">Pengaturan</string>
+    <string name="vibrate">Getar saat tombol ditekan</string>
+    <string name="vibrate_text">Mengikuti setelan getar di HP</string>
+    <string name="sound">Suara saat tombol ditekan</string>
+    <string name="previews">Tampilkan pratinjau tombol</string>
+    <string name="previews_text">Tidak pernah tampil di kolom kata sandi</string>
+    <string name="language">Bahasa aplikasi</string>
+    <string name="language_system">Sama dengan HP</string>
+    <string name="version">Versi %s</string>
 </resources>

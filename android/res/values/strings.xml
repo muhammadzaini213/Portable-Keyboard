@@ -15,4 +15,14 @@
     <string name="setup_try_hint">Type something here</string>
     <string name="setup_privacy">Portable Keyboard has no internet permission. What you type stays on this phone.</string>
     <string name="setup_no_settings">This phone has no keyboard list. Look for it in Settings, under Language and input.</string>
+
+    <string name="settings">Settings</string>
+    <string name="vibrate">Vibrate on key press</string>
+    <string name="vibrate_text">Follows the phone\'s own vibration settings</string>
+    <string name="sound">Sound on key press</string>
+    <string name="previews">Show a preview of the pressed key</string>
+    <string name="previews_text">Never shown in password fields</string>
+    <string name="language">App language</string>
+    <string name="language_system">Same as the phone</string>
+    <string name="version">Version %s</string>
 </resources>
