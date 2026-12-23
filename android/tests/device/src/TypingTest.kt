@@ -20,6 +20,9 @@ import id.portablekeyboard.app.KeyboardLayout
 import id.portablekeyboard.app.Layouts
 import java.io.File
 
+/** KeyboardView.OVERHANG_DP: the see-through space above the keys. */
+private const val OVERHANG_DP = 56
+
 /** Types with real touches on the real keyboard, and reads what arrives in an app. */
 class TypingTest : Instrumentation() {
     private lateinit var activity: FieldActivity
@@ -72,6 +75,28 @@ class TypingTest : Instrumentation() {
             type("10@/?"); screenshot("symbols")
             tap(key(KeyType.LETTERS)); page = Layouts.letters
             type("x"); expect("10@/?x")
+        }
+        test("more symbols", TYPE_CLASS_TEXT) {
+            tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+            tap(key(KeyType.MORE_SYMBOLS)); page = Layouts.moreSymbols
+            type("€{<"); screenshot("more-symbols")
+            tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+            type("1"); expect("€{<1")
+        }
+        test("long press", TYPE_CLASS_TEXT) {
+            hold(key("q"), 600); expect("1")
+            // Slide to the second alternative of e, "é". Its popup starts above e itself.
+            slide(key("e"), key("r"), wait = 600, picture = "long-press"); expect("1é")
+            // The popup of o opens to the left: 9, then ó above i.
+            slide(key("o"), key("i"), wait = 600); expect("1éó")
+            tap(key(KeyType.SHIFT)); slide(key("e"), key("r"), wait = 600); expect("1éóÉ")
+            slide(key("a"), key("a"), wait = 600); expect("1éóÉá")
+        }
+        test("preview", TYPE_CLASS_TEXT) {
+            slide(key("t"), key("t"), wait = 100, picture = "preview"); expect("t")
+        }
+        test("no preview of a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
+            slide(key("t"), key("t"), wait = 100, picture = "preview-password"); expect("t")
         }
         test("numbers", TYPE_CLASS_NUMBER) {
             page = Layouts.symbols
@@ -167,6 +192,7 @@ class TypingTest : Instrumentation() {
             same >= 6
         }
         board.set(last)
+        board.top += (OVERHANG_DP * targetContext.resources.displayMetrics.density).toInt()
     }
 
     private fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
@@ -200,12 +226,13 @@ class TypingTest : Instrumentation() {
         SystemClock.sleep(if (key.type == KeyType.SHIFT) after else 30)
     }
 
-    private fun slide(from: Key, to: Key) {
+    private fun slide(from: Key, to: Key, wait: Long = 30, picture: String? = null) {
         val start = SystemClock.uptimeMillis()
         send(start, MotionEvent.ACTION_DOWN, from)
-        SystemClock.sleep(30)
+        SystemClock.sleep(wait)
         send(start, MotionEvent.ACTION_MOVE, to)
         SystemClock.sleep(30)
+        picture?.let { screenshot(it) }
         send(start, MotionEvent.ACTION_UP, to)
         SystemClock.sleep(320)
     }

@@ -15,13 +15,14 @@ class KeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         window?.window?.navigationBarColor = getColorCompat(R.color.bg)
-        return KeyboardView(this, ::onKey).also { view = it }
+        return KeyboardView(this, ::onKey, ::onText).also { view = it }
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val view = view ?: return
         view.enterIcon = enterIcon(info)
+        view.previews = !Fields.isPassword(info.inputType)
         // The same field restarting (an app changed its text) must not close the symbol page.
         if (restarting) {
             updateShift()
@@ -49,6 +50,18 @@ class KeyboardService : InputMethodService() {
         updateShift()
     }
 
+    /** The space above the keys is see-through: the app reaches down to the keys and gets the touches. */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val view = view ?: return
+        if (!view.isShown) return
+        val place = IntArray(2)
+        view.getLocationInWindow(place)
+        outInsets.contentTopInsets = place[1] + view.overhang
+        outInsets.visibleTopInsets = outInsets.contentTopInsets
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+    }
+
     /** Landscape too: the app stays visible. */
     override fun onEvaluateFullscreenMode() = false
 
@@ -56,11 +69,7 @@ class KeyboardService : InputMethodService() {
 
     private fun onKey(key: Key) {
         when (key.type) {
-            KeyType.TEXT -> {
-                currentInputConnection?.commitText(if (shift.isOn) key.text.uppercase() else key.text, 1)
-                shift.typed()
-                view?.shift = shift.state
-            }
+            KeyType.TEXT -> onText(if (shift.isOn) key.text.uppercase() else key.text)
             KeyType.SPACE -> {
                 currentInputConnection?.commitText(" ", 1)
                 shift.typed()
@@ -78,8 +87,15 @@ class KeyboardService : InputMethodService() {
                 updateShift()
             }
             KeyType.SYMBOLS -> showPage(Layouts.symbols)
+            KeyType.MORE_SYMBOLS -> showPage(Layouts.moreSymbols)
             KeyType.LETTERS -> showPage(Layouts.letters)
         }
+    }
+
+    private fun onText(text: String) {
+        currentInputConnection?.commitText(text, 1)
+        shift.typed()
+        view?.shift = shift.state
     }
 
     private fun showPage(page: KeyboardLayout) {

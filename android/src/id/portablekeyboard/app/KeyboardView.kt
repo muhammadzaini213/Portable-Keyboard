@@ -14,12 +14,21 @@ import android.view.View
 
 /** Draws the keys and turns touches into key presses (spec/KEYBOARD.md, "Touch"). */
 @SuppressLint("ViewConstructor")
-class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(context) {
+class KeyboardView(
+    context: Context,
+    private val onKey: (Key) -> Unit,
+    private val onAlternative: (String) -> Unit,
+) : View(context) {
 
     enum class EnterIcon { NEW_LINE, GO, SEARCH, SEND, DONE, PREVIOUS }
 
     /** One finger. [key] is null once its press is over or was typed early. */
-    private class Finger(var key: Key?)
+    private class Finger(var key: Key?, var x: Float)
+
+    /** The open row of alternatives: [items] side by side from [left], in units. */
+    private class Popup(val finger: Finger, val items: List<String>, val left: Float, val row: Int) {
+        var selected = 0
+    }
 
     var layout: KeyboardLayout = Layouts.letters
         set(value) {
@@ -40,6 +49,9 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
             if (field != value) { field = value; invalidate() }
         }
 
+    /** Off in password fields, so nobody can read along. */
+    var previews = true
+
     private val density = resources.displayMetrics.density
     private val fingers = SparseArray<Finger>()
     private val repeat = object : Runnable {
@@ -50,6 +62,12 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
         }
     }
     private var repeating: Key? = null
+    private var popup: Popup? = null
+    private var held: Finger? = null
+    private val longPress = Runnable { openPopup() }
+
+    /** Empty, see-through space above the keys, where previews of the top row are drawn. */
+    val overhang = (OVERHANG_DP * density).toInt()
 
     private val colorPanel = context.getColorCompat(R.color.panel)
     private val colorPanel2 = context.getColorCompat(R.color.panel2)
@@ -57,6 +75,8 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     private val colorAccent = context.getColorCompat(R.color.accent)
     private val colorOnAccent = context.getColorCompat(R.color.on_accent)
     private val colorText = context.getColorCompat(R.color.text)
+    private val colorMuted = context.getColorCompat(R.color.muted)
+    private val colorBg = context.getColorCompat(R.color.bg)
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val letterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -68,6 +88,14 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
         textSize = 15 * density
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 11 * density
+    }
+    private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 28 * density
+    }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 2 * density
         strokeCap = Paint.Cap.ROUND
@@ -77,7 +105,6 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     private val path = Path()
 
     init {
-        setBackgroundColor(context.getColorCompat(R.color.bg))
         contentDescription = context.getString(R.string.app_name)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
@@ -90,7 +117,7 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(
             MeasureSpec.getSize(widthMeasureSpec),
-            (rowHeight * layout.rows.size).toInt(),
+            overhang + (rowHeight * layout.rows.size).toInt(),
         )
     }
 
@@ -108,9 +135,11 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     }
 
     private fun keyAt(event: MotionEvent, index: Int): Key = layout.keyAt(
-        event.getX(index) / width * KeyboardLayout.COLUMNS,
-        event.getY(index) / height * layout.rows.size,
+        units(event.getX(index)),
+        (event.getY(index) - overhang) / (height - overhang) * layout.rows.size,
     )
+
+    private fun units(x: Float) = x / width * KeyboardLayout.COLUMNS
 
     private fun down(event: MotionEvent, index: Int) {
         // Fast typing: the finger that is still down types first, so no letter is lost.
@@ -118,12 +147,14 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
             val finger = fingers.valueAt(i)
             val key = finger.key ?: continue
             finger.key = null
-            if (key.typesOnLift) onKey(key)
+            if (key.typesOnLift) type(finger, key)
         }
         stopRepeat()
         // Looked up after that: the first key may have changed the page.
         val key = keyAt(event, index)
-        fingers.put(event.getPointerId(index), Finger(key))
+        val finger = Finger(key, units(event.getX(index)))
+        fingers.put(event.getPointerId(index), finger)
+        hold(finger)
         if (!key.typesOnLift) {
             onKey(key)
             if (key.type == KeyType.BACKSPACE) {
@@ -137,6 +168,13 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     private fun move(event: MotionEvent, index: Int) {
         val finger = fingers.get(event.getPointerId(index)) ?: return
         val old = finger.key ?: return
+        finger.x = units(event.getX(index))
+        popup?.let {
+            if (it.finger === finger) {
+                select(it)
+                return
+            }
+        }
         val key = keyAt(event, index)
         if (key === old) return
         if (!old.typesOnLift) {
@@ -145,6 +183,7 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
             stopRepeat()
         } else if (key.typesOnLift) {
             finger.key = key
+            hold(finger)
         }
         invalidate()
     }
@@ -152,12 +191,62 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     private fun up(event: MotionEvent, index: Int) {
         val id = event.getPointerId(index)
         move(event, index)
-        val key = fingers.get(id)?.key
+        val finger = fingers.get(id)
+        val key = finger?.key
         fingers.remove(id)
         if (key != null) {
-            if (key.typesOnLift) onKey(key) else stopRepeat()
+            if (key.typesOnLift) type(finger, key) else stopRepeat()
         }
+        if (held === finger) hold(null)
         invalidate()
+    }
+
+    /** Types what a lifted finger was on: a key, or an alternative from its popup. */
+    private fun type(finger: Finger, key: Key) {
+        val popup = popup
+        if (popup != null && popup.finger === finger) {
+            this.popup = null
+            onAlternative(cased(popup.items[popup.selected]))
+        } else {
+            onKey(key)
+        }
+    }
+
+    // --- Long press ---------------------------------------------------------
+
+    /** Starts waiting for a long press of [finger], and forgets the one before. */
+    private fun hold(finger: Finger?) {
+        removeCallbacks(longPress)
+        popup = null
+        held = finger
+        if (finger?.key?.alternatives?.isNotEmpty() == true) postDelayed(longPress, LONG_PRESS_MS)
+    }
+
+    private fun openPopup() {
+        val finger = held ?: return
+        val key = finger.key ?: return
+        // The first one sits right above the key; the rest go to where there is room.
+        val toLeft = key.x + key.width / 2 > KeyboardLayout.COLUMNS / 2
+        val items = key.alternatives.map { it.toString() }.let { if (toLeft) it.reversed() else it }
+        val middle = key.x + key.width / 2
+        val left = if (toLeft) middle + 0.5f - items.size else middle - 0.5f
+        popup = Popup(finger, items, left.coerceIn(0f, KeyboardLayout.COLUMNS - items.size), layout.rowOf(key))
+            .also { select(it) }
+        invalidate()
+    }
+
+    private fun select(popup: Popup) {
+        val index = (popup.finger.x - popup.left).toInt().coerceIn(0, popup.items.size - 1)
+        if (index != popup.selected) {
+            popup.selected = index
+            invalidate()
+        }
+    }
+
+    private fun cased(text: String): String {
+        // "ß" has no single capital letter.
+        val upper = text.uppercase()
+        return if (shift != Shift.State.OFF && upper.length == text.length) upper else text
     }
 
     private fun stopRepeat() {
@@ -168,6 +257,7 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
     /** Forgets every finger without typing. */
     fun releaseAll() {
         for (i in 0 until fingers.size()) fingers.valueAt(i).key = null
+        hold(null)
         stopRepeat()
         invalidate()
     }
@@ -184,13 +274,53 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
 
     override fun onDraw(canvas: Canvas) {
         val unit = width / KeyboardLayout.COLUMNS
-        val rowHeight = height.toFloat() / layout.rows.size
+        val rowHeight = (height - overhang).toFloat() / layout.rows.size
+        fill.color = colorBg
+        canvas.drawRect(0f, overhang.toFloat(), width.toFloat(), height.toFloat(), fill)
         layout.rows.forEachIndexed { index, row ->
             for (key in row) {
                 rect.set(key.x * unit, index * rowHeight, key.right * unit, (index + 1) * rowHeight)
+                rect.offset(0f, overhang.toFloat())
                 rect.inset(2.5f * density, 4 * density)
                 drawKey(canvas, key)
             }
+        }
+        val popup = popup
+        if (popup != null) {
+            drawPopup(canvas, popup, unit, rowHeight)
+        } else if (previews) {
+            for (i in 0 until fingers.size()) {
+                val key = fingers.valueAt(i).key ?: continue
+                if (key.type == KeyType.TEXT) drawPreview(canvas, key, unit, rowHeight)
+            }
+        }
+    }
+
+    /** A box above a row of keys, [from] and [to] in units. */
+    private fun box(canvas: Canvas, from: Float, to: Float, row: Int, unit: Float, rowHeight: Float) {
+        val bottom = overhang + row * rowHeight + 2 * density
+        rect.set(from * unit, bottom - (OVERHANG_DP - 2) * density, to * unit, bottom)
+        fill.color = colorPressed
+        canvas.drawRoundRect(rect, 8 * density, 8 * density, fill)
+    }
+
+    private fun drawPreview(canvas: Canvas, key: Key, unit: Float, rowHeight: Float) {
+        box(canvas, key.x, key.right, layout.rowOf(key), unit, rowHeight)
+        drawText(canvas, cased(key.text), previewPaint, colorText)
+    }
+
+    private fun drawPopup(canvas: Canvas, popup: Popup, unit: Float, rowHeight: Float) {
+        box(canvas, popup.left, popup.left + popup.items.size, popup.row, unit, rowHeight)
+        val top = rect.top
+        val bottom = rect.bottom
+        popup.items.forEachIndexed { i, item ->
+            rect.set((popup.left + i) * unit, top, (popup.left + i + 1) * unit, bottom)
+            if (i == popup.selected) {
+                rect.inset(3 * density, 3 * density)
+                fill.color = colorAccent
+                canvas.drawRoundRect(rect, 6 * density, 6 * density, fill)
+            }
+            drawText(canvas, cased(item), letterPaint, if (i == popup.selected) colorOnAccent else colorText)
         }
     }
 
@@ -217,8 +347,14 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
             KeyType.TEXT -> {
                 val label = if (shift != Shift.State.OFF) key.text.uppercase() else key.text
                 drawText(canvas, label, letterPaint, color)
+                // Only digits: hints for everything would clutter the keys.
+                key.alternatives.firstOrNull()?.takeIf { it.isDigit() }?.let {
+                    hintPaint.color = colorMuted
+                    canvas.drawText(it.toString(), rect.right - 7 * density, rect.top + 12 * density, hintPaint)
+                }
             }
             KeyType.SYMBOLS -> drawText(canvas, "?123", labelPaint, color)
+            KeyType.MORE_SYMBOLS -> drawText(canvas, "=\\<", labelPaint, color)
             KeyType.LETTERS -> drawText(canvas, "ABC", labelPaint, color)
             KeyType.SPACE -> Unit
             KeyType.SHIFT -> drawShift(canvas, if (shift == Shift.State.ONCE) colorAccent else color)
@@ -288,8 +424,10 @@ class KeyboardView(context: Context, private val onKey: (Key) -> Unit) : View(co
         drawPath(canvas, color)
     }
 
-    private companion object {
-        const val REPEAT_DELAY_MS = 400L
-        const val REPEAT_MS = 50L
+    companion object {
+        const val OVERHANG_DP = 56
+        private const val LONG_PRESS_MS = 350L
+        private const val REPEAT_DELAY_MS = 400L
+        private const val REPEAT_MS = 50L
     }
 }

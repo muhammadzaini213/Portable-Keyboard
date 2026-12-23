@@ -11,7 +11,7 @@ private fun check(what: String, ok: Boolean) {
 }
 
 private fun layouts() {
-    for ((name, layout) in listOf("letters" to Layouts.letters, "symbols" to Layouts.symbols)) {
+    for ((name, layout) in listOf("letters" to Layouts.letters, "symbols" to Layouts.symbols, "more symbols" to Layouts.moreSymbols)) {
         check("$name: rows have no gaps inside and fit the width", layout.rows.all { row ->
             row.zipWithNext().all { (a, b) -> Math.abs(a.right - b.x) < 0.001f } &&
                 row.first().x >= 0f && row.last().right <= KeyboardLayout.COLUMNS + 0.001f
@@ -26,6 +26,12 @@ private fun layouts() {
     check("the edge next to l belongs to l", Layouts.letters.keyAt(9.99f, 1.5f).text == "l")
     check("touches outside find a key", Layouts.letters.keyAt(-3f, -1f).text == "q" &&
         Layouts.letters.keyAt(99f, 99f).type == KeyType.ENTER)
+    check("alternatives fit on the keyboard and do not repeat", Layouts.alternatives.values.all {
+        it.isNotEmpty() && it.length <= KeyboardLayout.COLUMNS && it.toSet().size == it.length
+    })
+    check("every key with alternatives exists", Layouts.alternatives.keys.all { text ->
+        listOf(Layouts.letters, Layouts.symbols, Layouts.moreSymbols).any { it.find(text) != null }
+    })
     check("every letter is there", ('a'..'z').all { Layouts.letters.find(it.toString()) != null })
 }
 
