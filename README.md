@@ -17,10 +17,10 @@
 
 <p align="center">
   <img src="docs/preview-letters.png" alt="The letter page in a text field" width="48%">
-  <img src="docs/preview-symbols.png" alt="The symbol page" width="48%">
+  <img src="docs/preview-long-press.png" alt="Alternatives of the letter e above the keys" width="48%">
 </p>
 
-> Letters (left) and symbols (right) on Android 14, in gold `#fed001` and dark `#1b1b1b`.
+> Letters (left) and a long press (right) on Android 14, in gold `#fed001` and dark `#1b1b1b`.
 
 ## Features
 
@@ -28,7 +28,7 @@
 
 **Familiar:** the keys sit where other Android keyboards put them.
 
-**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 40 KB.
+**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 55 KB.
 
 **Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
 
