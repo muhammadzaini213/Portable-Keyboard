@@ -1,11 +1,14 @@
 package id.portablekeyboard.app
 
 /** What a key does. */
-enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, LETTERS }
+enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, LETTERS }
 
 /** One key. [x] and [width] are in units: a keyboard is [KeyboardLayout.COLUMNS] units wide. */
 class Key(val type: KeyType, val text: String, val x: Float, val width: Float) {
     val right get() = x + width
+
+    /** What a long press offers, the nearest first. */
+    val alternatives: String get() = if (type == KeyType.TEXT) Layouts.alternatives[text].orEmpty() else ""
 }
 
 /** Rows of keys (spec/KEYBOARD.md). No Android classes here, so it can be checked without a phone. */
@@ -49,13 +52,32 @@ object Layouts {
         listOf(
             Row().chars("1234567890").keys,
             Row().chars("@#$" + "_&-+()/").keys,
-            Row().chars("*\"':;!?", 8.5f / 7).add(KeyType.BACKSPACE, 1.5f).keys,
+            Row().add(KeyType.MORE_SYMBOLS, 1.5f).chars("*\"':;!?").add(KeyType.BACKSPACE, 1.5f).keys,
             bottomRow(KeyType.LETTERS),
         )
     )
 
-    private fun bottomRow(page: KeyType) = Row()
-        .add(page, 1.5f).chars(",").add(KeyType.SPACE, 5f).chars(".").add(KeyType.ENTER, 1.5f).keys
+    val moreSymbols = KeyboardLayout(
+        listOf(
+            Row().chars("~`|•√π÷×§∆").keys,
+            Row().chars("£¢€¥^°={}\\").keys,
+            Row().add(KeyType.SYMBOLS, 1.5f).chars("%©®™✓[]").add(KeyType.BACKSPACE, 1.5f).keys,
+            bottomRow(KeyType.LETTERS, "<", ">"),
+        )
+    )
+
+    /** Long-press alternatives (spec/KEYBOARD.md). A digit in front is also shown on the key. */
+    val alternatives: Map<String, String> = mapOf(
+        "q" to "1", "w" to "2", "e" to "3éèêëē", "r" to "4", "t" to "5",
+        "y" to "6ýÿ", "u" to "7úùûüū", "i" to "8íìîïī", "o" to "9óòôöõø", "p" to "0",
+        "a" to "áàâäãåæ", "s" to "śšß", "c" to "çćč", "n" to "ñń", "z" to "žź",
+        "." to ",?!:;'\"@", "," to ";:'\"",
+        "-" to "–—", "'" to "’‘", "\"" to "”“„«»", "?" to "¿", "!" to "¡",
+        "(" to "[{<", ")" to "]}>", "/" to "\\|", "+" to "±", "*" to "×•", "$" to "€£¥¢",
+    )
+
+    private fun bottomRow(page: KeyType, left: String = ",", right: String = ".") = Row()
+        .add(page, 1.5f).chars(left).add(KeyType.SPACE, 5f).chars(right).add(KeyType.ENTER, 1.5f).keys
 
     private class Row(private var x: Float = 0f) {
         val keys = ArrayList<Key>()
