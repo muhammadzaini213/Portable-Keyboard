@@ -12,6 +12,7 @@ every pull request and fails when a letter takes more than 100 ms or a search 50
 | Space, with the correction already found | 7.3 ms, slowest 21.1 | 6.4 ms, slowest 8.7 |
 | Opening the keyboard again | 114 ms, slowest 128 | 100 ms, slowest 124 |
 | Search for a mistyped word (average, not median) | 25 ms, slowest 67; up to 34 and 100 in other runs | 5.5 ms, slowest 13.7 |
+| A swiped word (`v1.1.0`) | 56 ms, slowest 73 | 49 ms, slowest 75 |
 
 - Medians of 82 letters, 15 spaces and 10 openings, with a short pause after every key.
 - Letters never wait for a search. Space does when it is pressed before the search is done, so on a very slow phone it can take as long as the slowest search.

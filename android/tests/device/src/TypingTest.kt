@@ -267,8 +267,10 @@ class TypingTest : Instrumentation() {
             tap(key(KeyType.BACKSPACE)); expect("selama")
         }
         test("another word from the bar", message) {
-            waitForPlugin(); swipe("selamat"); expect("selamat"); SystemClock.sleep(300)
-            val other = shown().first { it != "selamat" }
+            waitForPlugin(); swipe("selamat"); expect("selamat")
+            // A slow phone tells of the new bar a little later.
+            until("another word on the bar") { shown().let { it[1] == "selamat" && it[0].length > 1 } }
+            val other = shown()[0]
             suggestion(0); expect(other); suggestion(0); expect("selamat")
             swipe("pagi"); expect("selamat pagi")
         }
