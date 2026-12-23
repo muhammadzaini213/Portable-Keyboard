@@ -178,17 +178,17 @@ exit
 fi
 
 run_suite typing ""
-# Lock the phone. Without a wake lock the emulator sleeps with its screen, and adb never answers.
-$adb root > /dev/null 2>&1 || true
-timeout 30 $adb wait-for-device
-timeout 10 $adb shell 'echo ci > /sys/power/wake_lock' || true
-sdk="$($adb shell getprop ro.build.version.sdk | tr -d '\r')"
-# Newer images have no lock screen until it is turned on.
-if [[ "$sdk" -ge 28 ]]; then timeout 20 $adb shell locksettings set-disabled false; fi
-timeout 20 $adb shell 'input keyevent 223; sleep 7; input keyevent 224' || echo "the phone did not wake up again"
-sleep 2
-timeout 10 $adb shell dumpsys power | grep -m1 mWakefulness || true
-run_suite locked ""
+# Lock the phone. The emulator of Android 5.0 never wakes up again once its screen is off.
+if [[ "$($adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 28 ]]; then
+    $adb shell locksettings set-disabled false # the image has no lock screen until then
+    $adb shell input keyevent 223
+    sleep 7
+    $adb shell input keyevent 224
+    sleep 2
+    run_suite locked ""
+else
+    echo "skip  the lock screen: this emulator does not wake up again"
+fi
 
 # Plugins: one with another key, one that crashes, and the real one. All have the same package name.
 EMOJI=id.portablekeyboard.app.plugin.emoji
