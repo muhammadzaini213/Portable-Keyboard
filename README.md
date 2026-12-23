@@ -13,6 +13,15 @@
 
 > Early version: letters, numbers and basic symbols work. Suggestions, settings and plugins are on the [roadmap](spec/ROADMAP.md).
 
+## Preview
+
+<p align="center">
+  <img src="docs/preview-letters.png" alt="The letter page in a text field" width="48%">
+  <img src="docs/preview-symbols.png" alt="The symbol page" width="48%">
+</p>
+
+> Letters (left) and symbols (right) on Android 14, in gold `#fed001` and dark `#1b1b1b`.
+
 ## Features
 
 **Offline for real:** no internet permission, no account, no ads, no analytics.
