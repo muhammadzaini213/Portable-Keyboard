@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -507,6 +508,10 @@ class TypingTest : Instrumentation() {
             if (!node(label).performAction(AccessibilityNodeInfo.ACTION_CLICK)) throw AssertionError("no click on $label")
         }
 
+        if (Build.VERSION.SDK_INT >= 26) test("the icon takes the shape of the launcher") {
+            val icon = targetContext.packageManager.getApplicationIcon("id.portablekeyboard.app")
+            if (icon !is AdaptiveIconDrawable) throw AssertionError("$icon")
+        }
         test("every key can be read and has its place", TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE) {
             node("q")
             val all = nodes()

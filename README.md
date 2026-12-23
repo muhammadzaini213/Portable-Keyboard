@@ -29,7 +29,7 @@
 
 **Familiar:** the keys sit where other Android keyboards put them.
 
-**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 380 KB, most of it word lists. On a Sony Xperia M2 Dual it used 15 MB of memory while typing; the keyboard that came with the phone used 23 MB and has an APK of 50 MB ([how it was measured](spec/REVIEW.md#on-a-real-phone)).
+**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 390 KB, most of it word lists. On a Sony Xperia M2 Dual it used 15 MB of memory while typing; the keyboard that came with the phone used 23 MB and has an APK of 50 MB ([how it was measured](spec/REVIEW.md#on-a-real-phone)).
 
 **Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
 
