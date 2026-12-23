@@ -11,7 +11,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2d2d2d?style=for-the-badge&logo=kotlin&logoColor=fed001)](#installation)
 [![License](https://img.shields.io/badge/License-GPL--3.0-fed001?style=for-the-badge&logo=gnu&logoColor=1a1a00)](LICENSE)
 
-> Early version: letters, numbers and basic symbols work. Suggestions, settings and plugins are on the [roadmap](spec/ROADMAP.md).
+> Early version: letters, numbers and symbols work. Suggestions and plugins are on the [roadmap](spec/ROADMAP.md).
 
 ## Preview
 
@@ -33,6 +33,8 @@
 **Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
 
 **Follows the field:** capitals at the start of a sentence, numbers first in number fields, and an Enter key that searches, sends or moves on.
+
+**Long press for more:** digits on the top row, accents, and related punctuation. A second symbol page has the rest.
 
 **Old phones too:** Android 5.0 and newer.
 

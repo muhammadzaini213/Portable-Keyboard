@@ -20,8 +20,14 @@ Symbols (`?123`; `ABC` goes back):
 ABC  ,  space  .  ⏎
 ```
 
-`=\<` opens the second symbol page, which comes in `v0.2.0`. Until then the slot is left out
-and the other keys of that row share its space.
+`=\<` opens the second page; `?123` goes back:
+
+```
+~ ` | • √ π ÷ × § ∆
+£ ¢ € ¥ ^ ° = { } \
+?123 % © ® ™ ✓ [ ] ⌫
+ABC  <  space  >  ⏎
+```
 
 Number, phone and date fields open on the symbol page.
 
@@ -32,6 +38,14 @@ Number, phone and date fields open on the symbol page.
 - There are no dead gaps: a touch between two keys goes to the nearest one.
 - Backspace acts on touch down and repeats while held (first after 400 ms, then every 50 ms). It deletes the selection if there is one, and never half an emoji.
 - A cancelled gesture types nothing.
+
+## Long press and previews
+
+- Holding a key for 350 ms opens its alternatives above it: the digit on the top letter row, accents, and related punctuation. Slide sideways to choose, lift to type.
+- The first alternative sits right above the key. The others go to the right, or to the left for keys on the right half.
+- The digits are shown small in the corner of the top row. Other alternatives have no hint, to keep the keys calm.
+- A pressed character key shows a preview above it. **Password fields show no previews.**
+- Previews and alternatives are drawn in a see-through strip above the keys. Touches on that strip go to the app behind it.
 
 ## Shift
 
