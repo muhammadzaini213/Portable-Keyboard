@@ -1,0 +1,64 @@
+# Builds the keyboard and runs its checks. The APK is signed with a throwaway key here;
+# release APKs are signed with the project key.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "android/**"
+      - "VERSION"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # The same versions as mise.toml.
+      KOTLIN_VERSION: "2.5.0"
+      KOTLIN_SHA256: eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Versions agree
+        run: python3 scripts/version.py check
+      - name: JDK, Kotlin and the Android SDK
+        run: |
+          zip="$RUNNER_TEMP/kotlin.zip"
+          curl -fsSL --retry 3 -o "$zip" "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip"
+          echo "$KOTLIN_SHA256  $zip" | sha256sum -c
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "KOTLIN_HOME=$RUNNER_TEMP/kotlinc" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          for part in "build-tools;34.0.0" "platforms;android-34"; do
+            [[ -d "$ANDROID_HOME/${part/;//}" ]] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$part" > /dev/null
+          done
+      - name: Build
+        run: android/build.sh
+      - name: The APK asks for no permission and supports Android 5.0
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging android/build/PortableKeyboard-debug.apk | tee badging.txt
+          ! grep -q "uses-permission" badging.txt
+          grep -qE "^(sdkVersion|minSdkVersion):'21'" badging.txt
+          ls -l android/build/PortableKeyboard-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PortableKeyboard
+          path: android/build/PortableKeyboard-debug.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Portable Keyboard</string>
+    <string name="setup_intro">A small keyboard that works offline.</string>
+</resources>

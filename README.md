@@ -35,6 +35,22 @@ What comes next is in [spec/ROADMAP.md](spec/ROADMAP.md) and the [milestones](ht
 | [SUGGESTIONS.md](spec/SUGGESTIONS.md) | suggestions, correction, dictionaries |
 | [PLUGINS.md](spec/PLUGINS.md) | how plugins are checked and loaded |
 
+## Installation
+
+```bash
+git clone https://github.com/muhammadzaini213/Portable-Keyboard.git
+cd Portable-Keyboard
+mise install                 # 1. JDK 21 and Kotlin 2.5 from mise.toml
+cd android
+./build.sh                   # 2. build/PortableKeyboard-debug.apk
+./build.sh install           # 3. adb install on the connected phone
+./build.sh run               # 4. install and open the setup screen
+```
+
+Needs the Android SDK with `build-tools;34.0.0` and `platforms;android-34` in `ANDROID_HOME` (default `~/SDKs/android`).
+
+> The signing key lives in `~/.android/debug.keystore` — keep it, or updates will not install over the old APK.
+
 ## Versioning
 
 Format `vMAJOR.MINOR.PATCH+BUILD_COUNT` — for example `v1.4.2+37`. `VERSION` is the only place it is written; the APK takes `versionName` and `versionCode` from it.
