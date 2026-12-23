@@ -16,11 +16,11 @@
 ## Preview
 
 <p align="center">
-  <img src="docs/preview-letters.png" alt="The letter page in a text field" width="48%">
+  <img src="docs/preview-letters.png" alt="Suggestions for a mistyped word above the letters" width="48%">
   <img src="docs/preview-long-press.png" alt="Alternatives of the letter e above the keys" width="48%">
 </p>
 
-> Letters (left) and a long press (right) on Android 14, in gold `#fed001` and dark `#1b1b1b`.
+> Suggestions (left) and a long press (right) on Android 14, in gold `#fed001` and dark `#1b1b1b`.
 
 ## Features
 

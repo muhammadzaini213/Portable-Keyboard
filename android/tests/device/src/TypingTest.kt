@@ -168,12 +168,12 @@ class TypingTest : Instrumentation() {
         }
         test("correction in the middle of text", message) {
             set("satu  dua", 5, 5)
-            type("tidk "); expect("satu tidak  dua")
+            type("selmat "); expect("satu selamat  dua")
             // The cursor inside a word: nothing to correct.
             set("yan", 2, 2); type("gn "); expect("yagn n")
         }
         test("learned words", message) {
-            // Close to "tidak", so without learning it would be corrected.
+            // The keyboard remembers from test to test. Close to "tidak", so without learning it would be corrected.
             type("tidqk "); expect("tidak ")
             tap(key(KeyType.BACKSPACE)); expect("tidqk")
             set("", 0, 0); type("tidq"); SystemClock.sleep(500); screenshot("learned")

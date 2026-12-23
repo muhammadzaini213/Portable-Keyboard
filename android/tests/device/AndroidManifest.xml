@@ -3,6 +3,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="id.portablekeyboard.test">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
+    <queries><package android:name="id.portablekeyboard.app" /></queries>
     <application android:label="Keyboard test" android:debuggable="true"
         android:theme="@android:style/Theme.Material.Light">
         <activity android:name=".FieldActivity" android:exported="true"

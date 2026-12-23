@@ -38,6 +38,7 @@ setup ready 2
 
 # Settings: rows can be tapped, and the language changes both screens at once.
 $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
+sleep 2 # the opening animation
 screen="$out/screen.xml"
 dump() { $adb shell uiautomator dump /data/local/tmp/s.xml > /dev/null; $adb shell cat /data/local/tmp/s.xml > "$screen"; }
 see() { # waits until this text is on the screen
@@ -75,12 +76,22 @@ for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); 
     $adb exec-out run-as "$TEST" cat "files/$name" > "$3/$name"
 done
 
-# The learned words: exactly the one that was taught, nothing from the private field.
+# The learned words: exactly those the test insisted on, nothing from the private field.
 if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > /dev/null; then
     $adb wait-for-device
-    learned="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/learned.txt | tr -d '\r')"
-    [[ "$learned" == tidqk ]] || { echo "FAIL  learned words: '$learned'"; exit 1; }
+    learned="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/learned.txt | tr -d '\r' | tr '\n' ' ')"
+    [[ "$learned" == "pagj tidk tidqk " || "$learned" == "pagj tidk tidqk" ]] || { echo "FAIL  learned words: '$learned'"; exit 1; }
     echo "ok    learned words on disk"
+    # The clear button. The app speaks Indonesian since the language check above.
+    $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
+    sleep 1
+    dump
+    grep -q 'text="Hapus kata yang dipelajari"' "$screen" || $adb shell input swipe 200 500 200 100 300
+    tap "Hapus kata yang dipelajari"
+    tap "Hapus"
+    left="$($adb shell ls /data/data/id.portablekeyboard.app/no_backup | tr -d '\r')"
+    [[ "$left" != *learned* ]] || { echo "FAIL  clear learned words: '$left' is still there"; exit 1; }
+    echo "ok    clear learned words"
 else
     echo "skip  learned words on disk: this emulator has no root"
 fi
