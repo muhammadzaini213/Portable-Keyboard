@@ -81,7 +81,14 @@ $adb exec-out screencap -p > "$out/setup-in.png"
 echo "ok    settings and language"
 
 $adb logcat -c || true
-run_suite() { $adb shell am instrument -w -e suite "$1" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1$2.txt"; }
+run_suite() {
+    timeout 240 $adb shell am instrument -w -r -e suite "$1" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1$2.txt" || {
+        echo "FAIL  $1 did not end" | tee -a "$out/result-$1$2.txt"
+        $adb exec-out screencap -p > "$out/hang-$1.png"
+        $adb logcat -d -t 400 > "$out/hang-$1.txt"
+        $adb shell am force-stop "$TEST"
+    }
+}
 collect() { # the log and the pictures
     $adb logcat -d > "$out/logcat.txt" || true
     for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
@@ -173,10 +180,11 @@ fi
 run_suite typing ""
 # This image has no lock screen until it is turned on; Android 5.0 has one, and no such command.
 $adb shell locksettings set-disabled false > /dev/null 2>&1 || true
-$adb shell input keyevent 26
-sleep 4
-$adb shell input keyevent 26
+$adb shell input keyevent 223 # sleep; the lock may follow five seconds later
+sleep 7
+$adb shell input keyevent 224 # wake up
 sleep 2
+$adb shell dumpsys power | grep -m1 mWakefulness || true
 run_suite locked ""
 
 # Plugins: one with another key, one that crashes, and the real one. All have the same package name.
