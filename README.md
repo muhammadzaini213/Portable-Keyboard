@@ -11,7 +11,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2d2d2d?style=for-the-badge&logo=kotlin&logoColor=fed001)](#installation)
 [![License](https://img.shields.io/badge/License-GPL--3.0-fed001?style=for-the-badge&logo=gnu&logoColor=1a1a00)](LICENSE)
 
-> Stable since `v1.0.0`. Tested on Android 5.0 and 14 emulators, not yet on a real phone: [what was not tested](spec/REVIEW.md#not-tested). What comes next is on the [roadmap](spec/ROADMAP.md).
+> Stable since `v1.0.0`. Tested on Android 5.0 and 14 emulators, and only briefly on one real phone: [what was not tested](spec/REVIEW.md#not-tested). What comes next is on the [roadmap](spec/ROADMAP.md).
 
 ## Preview
 
@@ -29,7 +29,7 @@
 
 **Familiar:** the keys sit where other Android keyboards put them.
 
-**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 380 KB, most of it word lists.
+**Small:** plain Kotlin with framework views, no AndroidX, no Gradle — an APK of about 380 KB, most of it word lists. On a Sony Xperia M2 Dual it used 15 MB of memory while typing; the keyboard that came with the phone used 23 MB and has an APK of 50 MB ([how it was measured](spec/REVIEW.md#on-a-real-phone)).
 
 **Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
 
