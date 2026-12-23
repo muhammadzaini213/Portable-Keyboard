@@ -59,7 +59,7 @@ item has an issue in it. Patch releases in between are expected.
 
 ### v1.0.0: Stable
 
-- **Stable release:** the `v0.9` line with its fixes, nothing new.
+- **Stable release:** the `v0.9` line with its fixes, nothing new. Tested on emulators only; what a real phone shows is fixed in patch releases ([REVIEW.md](REVIEW.md#not-tested)).
 
 ## After v1.0
 
