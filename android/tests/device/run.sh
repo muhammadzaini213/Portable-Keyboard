@@ -8,14 +8,30 @@ set -euo pipefail
 adb="${ADB:-$ANDROID_HOME/platform-tools/adb} -e"
 IME=id.portablekeyboard.app/.KeyboardService
 TEST=id.portablekeyboard.test
-mkdir -p "$3"
+out="$3"
+mkdir -p "$out"
 
 $adb install -r "$1"
 $adb install -r "$2"
 # Emulators have a hardware keyboard; show ours anyway.
 $adb shell settings put secure show_ime_with_hard_keyboard 1
+
+# The setup screen before and after, without touching anything.
+setup() {
+    $adb shell am start -W -n id.portablekeyboard.app/.SetupActivity > /dev/null
+    sleep 2
+    $adb exec-out screencap -p > "$out/setup-$1.png"
+    $adb shell uiautomator dump /sdcard/setup.xml > /dev/null
+    done_steps="$($adb shell cat /sdcard/setup.xml | { grep -o 'text="✓ Done"' || true; } | wc -l)"
+    [[ "$done_steps" == "$2" ]] || { echo "FAIL  setup screen '$1': $done_steps steps done, expected $2"; exit 1; }
+    echo "ok    setup screen: $1"
+    $adb shell input keyevent 3 # home
+}
+setup off 0
 $adb shell ime enable "$IME"
+setup enabled 1
 $adb shell ime set "$IME"
+setup ready 2
 $adb logcat -c || true
 $adb shell am instrument -w "$TEST/.TypingTest" | tr -d '\r' | tee "$3/result.txt"
 $adb logcat -d > "$3/logcat.txt" || true

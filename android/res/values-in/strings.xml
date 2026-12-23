@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="setup_intro">Keyboard kecil yang bekerja tanpa internet.</string>
     <string name="subtype_latin">Indonesia dan Inggris</string>
+
+    <string name="setup_intro">Keyboard kecil yang bekerja tanpa internet.</string>
+    <string name="setup_enable">1. Aktifkan</string>
+    <string name="setup_enable_text">Nyalakan Portable Keyboard di daftar Android. Android menampilkan peringatan yang sama untuk setiap keyboard yang ditambahkan.</string>
+    <string name="setup_enable_button">Buka daftar keyboard</string>
+    <string name="setup_choose">2. Pilih</string>
+    <string name="setup_choose_text">Pilih Portable Keyboard sebagai keyboard untuk mengetik.</string>
+    <string name="setup_choose_button">Pilih keyboard</string>
+    <string name="setup_done">✓ Selesai</string>
+    <string name="setup_try">3. Coba</string>
+    <string name="setup_try_hint">Ketik sesuatu di sini</string>
+    <string name="setup_privacy">Portable Keyboard tidak punya izin internet. Yang kamu ketik tetap di HP ini.</string>
+    <string name="setup_no_settings">HP ini tidak punya daftar keyboard. Cari di Setelan, bagian Bahasa dan masukan.</string>
 </resources>
