@@ -251,7 +251,7 @@ class TypingTest : Instrumentation() {
             if (!node(label).performAction(AccessibilityNodeInfo.ACTION_CLICK)) throw AssertionError("no click on $label")
         }
 
-        test("every key can be read and has its place") {
+        test("every key can be read and has its place", TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE) {
             node("q")
             val all = nodes()
             val labels = all.map { it.contentDescription.toString() }
