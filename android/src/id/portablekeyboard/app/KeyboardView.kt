@@ -103,6 +103,7 @@ class KeyboardView(
         textAlign = Paint.Align.CENTER
         textSize = 28 * density
     }
+    private val smallPaint = Paint(labelPaint).apply { textSize = 12 * density }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 2 * density
         strokeCap = Paint.Cap.ROUND
@@ -390,6 +391,7 @@ class KeyboardView(
             }
             KeyType.SYMBOLS -> drawText(canvas, "?123", labelPaint, color)
             KeyType.MORE_SYMBOLS -> drawText(canvas, "=\\<", labelPaint, color)
+            KeyType.NUMPAD -> drawText(canvas, "1234", smallPaint, color)
             KeyType.LETTERS -> drawText(canvas, "ABC", labelPaint, color)
             KeyType.SPACE -> drawSpace(canvas, colorMuted)
             KeyType.SHIFT -> drawShift(canvas, if (shift == Shift.State.ONCE) colorAccent else color)

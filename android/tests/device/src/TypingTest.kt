@@ -83,6 +83,13 @@ class TypingTest : Instrumentation() {
             tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
             type("1"); expect("€{<1")
         }
+        test("number pad", TYPE_CLASS_TEXT) {
+            tap(key(KeyType.SYMBOLS)); page = Layouts.symbols
+            tap(key(KeyType.NUMPAD)); page = Layouts.numpad
+            type("12*3=36"); screenshot("numpad")
+            tap(key(KeyType.LETTERS)); page = Layouts.letters
+            type("x"); expect("12*3=36x")
+        }
         test("long press", TYPE_CLASS_TEXT) {
             hold(key("q"), 600); expect("1")
             // Slide to the second alternative of e, "é". Its popup starts above e itself.

@@ -20,7 +20,7 @@ These hold for every feature. A change that breaks one needs its own discussion 
 2. **What is typed stays private.** No logging of keys or text. Password fields get no suggestions, no learning and no history.
 3. **Typing comes first.** A key press never waits for suggestions, disk or a plugin.
 4. **Small core.** Something not everybody needs is a plugin.
-5. **Familiar.** Keys sit where other Android keyboards put them.
+5. **Familiar.** Keys sit where Google Keyboard puts them.
 6. **English and Indonesian** for every screen and message.
 7. **GitHub Releases only.** No app store.
 8. **No Gradle, no AndroidX.** `android/build.sh` builds everything with the framework and the Kotlin standard library.
