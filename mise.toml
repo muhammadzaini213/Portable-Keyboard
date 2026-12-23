@@ -1,0 +1,4 @@
+# Toolchain for Portable Keyboard (managed by mise).
+[tools]
+java = "21.0.13.1+2.0.LTS"   # javac / jar / keytool for android/build.sh
+kotlin = "2.5.0"             # kotlinc for android/build.sh

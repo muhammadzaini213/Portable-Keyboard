@@ -1,0 +1,14 @@
+# Android (Gradle-free build output)
+android/build/
+plugins/*/build/
+*.apk
+*.keystore
+*.jks
+
+# Editors / OS / tools
+.claude/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+__pycache__/
