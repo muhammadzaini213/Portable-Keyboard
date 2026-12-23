@@ -144,7 +144,7 @@ if [[ "$part" == speed ]]; then
 $adb shell dumpsys gfxinfo id.portablekeyboard.app reset > /dev/null || true
 run_suite latency ""
 $adb shell dumpsys gfxinfo id.portablekeyboard.app > "$out/gfxinfo.txt" || true
-memory() { # IME, package: the memory of a keyboard after typing a while, in KB
+memory() { # IME, package: the memory of a keyboard a while after it opened, in KB
     local used
     $adb shell am start -W -n "$TEST/.FieldActivity" --ei type 1 > /dev/null
     sleep 8

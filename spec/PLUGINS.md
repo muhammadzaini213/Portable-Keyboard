@@ -91,10 +91,10 @@ another app takes a permission, and the keyboard has none.
 
 - Its sign is at the left of the bar above the keys, where Gboard has it, while there is no word to suggest. Password fields and the lock screen have none.
 - Tap a text to type it. Every text can be pinned or deleted; "Clear" deletes all that are not pinned.
-- Texts that are not pinned are deleted after one hour, and only the newest 50 are kept. If the keyboard is not running at that time, they are deleted before the history is used again.
+- Texts that are not pinned are deleted after one hour, and only the newest 50 are kept. The plugin does this while it runs. The keyboard does it too, each time it opens, also when the plugin is off.
 - "Pause" keeps nothing new until "Resume".
 - Never handed to the plugin: text marked as sensitive (Android 7 and later; password managers do this), copies made while a private field is open, pictures and files, and texts over 10,000 characters.
-- The history is a file in the keyboard's private storage, outside backups. It is deleted some minutes after the plugin is removed, when the keyboard is next used.
+- The history is in the keyboard's private storage, outside backups: pinned texts in one file, the others in the folder `hour` (`Api.HOUR_FOLDER`), whose files the keyboard deletes an hour after they were written. All of it is deleted some minutes after the plugin is removed, when the keyboard is next used.
 - Android lets only the current keyboard read the clipboard. What is copied while the keyboard is not running is taken in when the panel opens, but only the last text. Android 7 and older do not say when that was copied.
 
 ## Language plugins
