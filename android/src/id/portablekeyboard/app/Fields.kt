@@ -18,6 +18,16 @@ object Fields {
         else -> Layouts.letters
     }
 
+    /** Suggestions, correction and learning are for ordinary text only. */
+    fun wantsSuggestions(inputType: Int): Boolean =
+        inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+            inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0 &&
+            layout(inputType) === Layouts.letters && !isPassword(inputType)
+
+    /** Only where the app asks for it, and in message boxes. A name or a search stays as typed. */
+    fun wantsCorrection(inputType: Int): Boolean = wantsSuggestions(inputType) &&
+        inputType and (InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+
     fun isPassword(inputType: Int): Boolean {
         val variation = inputType and InputType.TYPE_MASK_VARIATION
         return when (inputType and InputType.TYPE_MASK_CLASS) {

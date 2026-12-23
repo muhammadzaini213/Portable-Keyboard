@@ -7,6 +7,7 @@ import id.portablekeyboard.app.Layouts
 import id.portablekeyboard.app.Learned
 import id.portablekeyboard.app.Shift
 import id.portablekeyboard.app.Suggester
+import id.portablekeyboard.app.Typing
 import java.io.File
 
 private var failed = 0
@@ -129,8 +130,28 @@ private fun suggestions() {
     check("a suggestion takes under 10 ms here", each < 10_000)
 }
 
+private fun words() {
+    fun at(before: String, want: String, after: String = "") =
+        check("the word at '$before|$after' is '$want'", Typing.wordAt(before, after) == want)
+    at("halo dun", "dun"); at("halo ", ""); at("", ""); at("don't", "don't"); at("anak-anak", "anak-anak")
+    at("12abc", ""); at("@zaini", ""); at("situs/abc", ""); at("(halo", "halo"); at("ha", "", "lo"); at("halo", "halo", " dunia")
+
+    val text = InputType.TYPE_CLASS_TEXT
+    val message = text or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+    check("suggestions in text", Fields.wantsSuggestions(text) && Fields.wantsSuggestions(message))
+    check("no suggestions in private and special fields", listOf(
+        text or InputType.TYPE_TEXT_VARIATION_PASSWORD, text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        text or InputType.TYPE_TEXT_VARIATION_URI, message or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+        InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_NULL,
+    ).none { Fields.wantsSuggestions(it) || Fields.wantsCorrection(it) })
+    check("correction only where it is asked for, and in messages", Fields.wantsCorrection(message) &&
+        Fields.wantsCorrection(text or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) && !Fields.wantsCorrection(text))
+}
+
 fun main() {
     suggestions()
+    words()
     layouts()
     fields()
     shift()

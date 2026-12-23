@@ -74,4 +74,14 @@ $adb logcat -d > "$3/logcat.txt" || true
 for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
     $adb exec-out run-as "$TEST" cat "files/$name" > "$3/$name"
 done
+
+# The learned words: exactly the one that was taught, nothing from the private field.
+if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > /dev/null; then
+    $adb wait-for-device
+    learned="$($adb shell cat /data/data/id.portablekeyboard.app/no_backup/learned.txt | tr -d '\r')"
+    [[ "$learned" == tidqk ]] || { echo "FAIL  learned words: '$learned'"; exit 1; }
+    echo "ok    learned words on disk"
+else
+    echo "skip  learned words on disk: this emulator has no root"
+fi
 grep -q "result=PASSED" "$3/result.txt"

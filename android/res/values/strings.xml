@@ -25,4 +25,15 @@
     <string name="language">App language</string>
     <string name="language_system">Same as the phone</string>
     <string name="version">Version %s</string>
+
+    <string name="suggestions">Suggestions</string>
+    <string name="suggestions_text">Words above the keys, from this phone only</string>
+    <string name="correction">Automatic correction</string>
+    <string name="correction_text">Fixes clear mistakes on Space. Backspace brings your word back.</string>
+    <string name="learning">Learn new words</string>
+    <string name="learning_text">After typing a word twice. Never from password fields.</string>
+    <string name="clear_learned">Clear learned words</string>
+    <string name="clear_learned_text">The keyboard forgets every word it learned from you.</string>
+    <string name="clear">Clear</string>
+    <string name="credits">Word lists: FrequencyWords by Hermit Dave, made from OpenSubtitles (CC BY-SA 4.0, changed), and SCOWL, copyright 2000-2011 by Kevin Atkinson.</string>
 </resources>

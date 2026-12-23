@@ -37,6 +37,17 @@ All of these must hold, otherwise the match is only offered:
 Password, number, phone, e-mail and web address fields, and fields that ask for no suggestions
 (`TYPE_TEXT_FLAG_NO_SUGGESTIONS`).
 
+Correction also needs a field that asks for it (`TYPE_TEXT_FLAG_AUTO_CORRECT`) or takes several
+lines, like a message. A name or a search is only offered suggestions.
+
+## The bar
+
+- 42 dp above the keys, where the previews of the top row also appear. It keeps its place while it is empty, so the keys never jump. Fields without suggestions have no bar.
+- The word that Space will put in is gold.
+- A tapped word gets a space. Punctuation typed next takes the place of that space.
+- Backspace right after a correction brings back what was typed, and that word is not corrected again.
+- The app's text is the truth: before a word is replaced, the keyboard checks that it really stands before the cursor.
+
 ## Dictionaries
 
 - Word lists, their sources and licences: [`dictionaries/`](../dictionaries/README.md).

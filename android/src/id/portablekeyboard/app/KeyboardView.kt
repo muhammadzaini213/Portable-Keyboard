@@ -21,6 +21,7 @@ class KeyboardView(
     private val onCursor: (Int) -> Unit,
     private val onLongSpace: () -> Unit,
     private val onPress: (KeyType) -> Unit,
+    private val onSuggestion: (Int) -> Unit,
 ) : View(context) {
 
     enum class EnterIcon { NEW_LINE, GO, SEARCH, SEND, DONE, PREVIOUS }
@@ -55,6 +56,26 @@ class KeyboardView(
         set(value) {
             if (field != value) { field = value; invalidate() }
         }
+
+    /** The bar above the keys. It keeps its place while it is empty, so the keys never jump. */
+    var showBar = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout() // makes Android ask for the insets again
+            invalidate()
+        }
+
+    var suggestions = Suggestions.NONE
+        set(value) {
+            if (field !== value) { field = value; invalidate() }
+        }
+
+    /** The suggestion under the finger, or -1. */
+    private var pressedSuggestion = -1
+
+    /** How much of the top is see-through and belongs to the app behind. */
+    val seeThrough get() = overhang - if (showBar) (BAR_DP * density).toInt() else 0
 
     /** Off in password fields, so nobody can read along. */
     var previews = true
@@ -95,6 +116,10 @@ class KeyboardView(
         textSize = 15 * density
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 17 * density
+    }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         textSize = 11 * density
@@ -133,6 +158,7 @@ class KeyboardView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (onBar(event)) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> down(event, event.actionIndex)
             MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) move(event, i)
@@ -140,6 +166,40 @@ class KeyboardView(
             MotionEvent.ACTION_CANCEL -> releaseAll()
         }
         return true
+    }
+
+    /** Touches that start on the bar stay with it. */
+    private fun onBar(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            pressedSuggestion = if (showBar && event.y < overhang) cell(event.x) else -1
+            if (pressedSuggestion < 0) return showBar && event.y < overhang
+            onPress(KeyType.TEXT)
+        } else if (pressedSuggestion < 0) {
+            return false
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                val index = pressedSuggestion
+                pressedSuggestion = -1
+                if (event.y < overhang + BAR_DP * density / 2 && cell(event.x) == index) onSuggestion(index)
+            }
+            MotionEvent.ACTION_CANCEL -> pressedSuggestion = -1
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // The next key already: take the suggestion first, then that key.
+                val index = pressedSuggestion
+                pressedSuggestion = -1
+                onSuggestion(index)
+                return false
+            }
+        }
+        invalidate()
+        return true
+    }
+
+    /** The filled place of the bar at [x], or -1. */
+    private fun cell(x: Float): Int {
+        val index = (x / width * CELLS).toInt().coerceIn(0, CELLS - 1)
+        return if (suggestions.shown.getOrNull(index).isNullOrEmpty()) -1 else index
     }
 
     private fun keyAt(event: MotionEvent, index: Int): Key = layout.keyAt(
@@ -158,6 +218,8 @@ class KeyboardView(
             if (key.typesOnLift) type(finger, key)
         }
         stopRepeat()
+        // The bar is not a key. A finger that comes while another was typing has no word to pick yet.
+        if (showBar && event.getY(index) < overhang) return invalidate()
         // Looked up after that: the first key may have changed the page.
         val key = keyAt(event, index)
         val finger = Finger(key, units(event.getX(index)))
@@ -312,7 +374,8 @@ class KeyboardView(
         val unit = width / KeyboardLayout.COLUMNS
         val rowHeight = (height - overhang).toFloat() / layout.rows.size
         fill.color = colorBg
-        canvas.drawRect(0f, overhang.toFloat(), width.toFloat(), height.toFloat(), fill)
+        canvas.drawRect(0f, seeThrough.toFloat(), width.toFloat(), height.toFloat(), fill)
+        if (showBar) drawBar(canvas)
         layout.rows.forEachIndexed { index, row ->
             for (key in row) {
                 rect.set(key.x * unit, index * rowHeight, key.right * unit, (index + 1) * rowHeight)
@@ -328,6 +391,34 @@ class KeyboardView(
             for (i in 0 until fingers.size()) {
                 val key = fingers.valueAt(i).key ?: continue
                 if (key.type == KeyType.TEXT) drawPreview(canvas, key, unit, rowHeight)
+            }
+        }
+    }
+
+    private fun drawBar(canvas: Canvas) {
+        val cell = width.toFloat() / CELLS
+        val top = seeThrough.toFloat()
+        suggestions.shown.forEachIndexed { i, word ->
+            if (word.isEmpty()) return@forEachIndexed
+            rect.set(i * cell, top, (i + 1) * cell, overhang.toFloat())
+            if (i == pressedSuggestion) {
+                fill.color = colorPressed
+                canvas.drawRect(rect, fill)
+            }
+            // Gold: Space will put this word in.
+            val corrects = i == 1 && suggestions.correction != null
+            barPaint.typeface = if (corrects) labelPaint.typeface else Typeface.DEFAULT
+            // Long words lose their beginning; the end tells the forms of a word apart.
+            var text = word
+            val room = cell - 16 * density
+            while (text.length > 2 && barPaint.measureText(text) > room) text = "…" + text.substring(2)
+            drawText(canvas, text, barPaint, if (corrects) colorAccent else colorText)
+        }
+        // Lines between the places, only where there is something to divide.
+        if (suggestions.shown.size > 1) {
+            fill.color = colorPressed
+            for (i in 1 until CELLS) {
+                canvas.drawRect(i * cell, top + 12 * density, i * cell + density, overhang - 10 * density, fill)
             }
         }
     }
@@ -476,6 +567,8 @@ class KeyboardView(
 
     companion object {
         const val OVERHANG_DP = 56
+        const val BAR_DP = 42
+        private const val CELLS = 3
         private const val CURSOR_STEP_DP = 9f
         private const val LONG_PRESS_MS = 350L
         private const val REPEAT_DELAY_MS = 400L
