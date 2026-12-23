@@ -92,6 +92,7 @@ class SettingsActivity : Activity() {
     private fun row(title: String, detail: String?, end: View?, onClick: () -> Unit) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = ui.dp(56)
+        setPadding(0, ui.dp(6), 0, ui.dp(6))
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
