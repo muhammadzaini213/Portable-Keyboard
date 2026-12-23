@@ -55,5 +55,6 @@ Found and fixed in v0.9.0, first in typing and then in privacy:
 
 - A real phone, slow or fast, and its vibration and sound.
 - TalkBack itself; the emulators do not have it. The tests check what the keyboard tells a screen reader.
+- The lock screen on Android 5.0: its emulator does not wake up again once the screen is off. Tested on Android 14.
 - An hour passing on a device; the checks change the time of the file instead.
 - A plugin that hangs instead of crashing.
