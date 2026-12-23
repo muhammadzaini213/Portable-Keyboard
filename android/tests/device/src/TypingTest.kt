@@ -638,7 +638,10 @@ class TypingTest : Instrumentation() {
         }
         test("backspace before a letter in a busy app") {
             type("abc"); expect("abc")
-            activity.field.post { SystemClock.sleep(700) }
+            // In pieces: Backspace first reads the text, and must find the app busy again after that.
+            var left = 6
+            fun busy() { SystemClock.sleep(300); if (--left > 0) activity.field.post { busy() } }
+            activity.field.post { busy() }
             tap(key(KeyType.BACKSPACE)); type("x"); expect("abx")
             SystemClock.sleep(300); expect("abx")
         }
