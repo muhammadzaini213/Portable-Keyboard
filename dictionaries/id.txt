@@ -392,6 +392,8 @@ menarik 151
 mudah 151
 nya 151
 tim 151
+Indonesia 150
+Jakarta 150
 beritahu 150
 berubah 150
 dokter 150
@@ -1556,9 +1558,7 @@ Cina 120
 Depok 120
 Desember 120
 Februari 120
-Indonesia 120
 Islam 120
-Jakarta 120
 Januari 120
 Jawa 120
 Juli 120

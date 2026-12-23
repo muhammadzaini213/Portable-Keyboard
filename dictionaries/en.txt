@@ -3854,8 +3854,8 @@ Harris 91
 Janet 91
 Karl 91
 Korea 91
-MIA 91
 Marco 91
+Mia 91
 Natalie 91
 Nelson 91
 Norman 91
@@ -5695,7 +5695,7 @@ wooden 82
 Agnes 81
 Asia 81
 Asian 81
-BA 81
+Ba 81
 Beverly 81
 Blair 81
 Boris 81
@@ -5926,7 +5926,7 @@ Avery 80
 Barnes 80
 Broadway 80
 Burke 80
-CD 80
+Cd 80
 Chelsea 80
 Cheryl 80
 Cuba 80
@@ -6878,7 +6878,7 @@ Lu 76
 Luther 76
 Mack 76
 Madrid 76
-Ne 76
+NE 76
 Ohio 76
 Pakistan 76
 Philadelphia 76
@@ -7624,7 +7624,7 @@ Eden 73
 Fritz 73
 Heidi 73
 Henri 73
-Ira 73
+IRA 73
 Isabelle 73
 Jerome 73
 Joanna 73
@@ -8959,9 +8959,9 @@ weeping 69
 well-known 69
 wright 69
 yogurt 69
+AR 68
 Abel 68
 Ada 68
-Ar 68
 Argentina 68
 Athens 68
 Atlantis 68
@@ -13614,7 +13614,7 @@ Saigon 55
 Samaritan 55
 Sheffield 55
 Spartacus 55
-Tex 55
+TeX 55
 Thelma 55
 Tracey 55
 Trina 55
@@ -17237,7 +17237,7 @@ Palestinians 47
 Pilates 47
 Plymouth 47
 Popeye 47
-RD 47
+Rd 47
 Rhoda 47
 Rutledge 47
 Schiller 47
@@ -18187,7 +18187,7 @@ Sana 45
 Sanford 45
 Savoy 45
 Seine 45
-TB 45
+Tb 45
 Tehran 45
 UCLA 45
 Venetian 45
@@ -20729,13 +20729,13 @@ wreak 41
 zeal 41
 zucchini 41
 AMA 40
-AV 40
 Abrams 40
 Ahab 40
 Alana 40
 Alberta 40
 Ankara 40
 Arcadia 40
+Av 40
 Bangladesh 40
 Baptiste 40
 Bolsheviks 40
@@ -28231,8 +28231,8 @@ Cervantes 27
 Chandigarh 27
 Chisholm 27
 Comte 27
-DEC 27
 Darin 27
+Dec 27
 Delacroix 27
 Eco 27
 Erie 27
@@ -31225,9 +31225,9 @@ Seuss 22
 Shawnee 22
 Squanto 22
 Stilton 22
+TM 22
 Telemachus 22
 Tiber 22
-Tm 22
 Tunisian 22
 Uzbekistan 22
 Victorians 22
@@ -34181,7 +34181,6 @@ Klimt 17
 Kwanzaa 17
 Lohengrin 17
 Lyell 17
-MN 17
 Macaulay 17
 Machiavellian 17
 Madelyn 17
@@ -34189,6 +34188,7 @@ Margery 17
 Marrakesh 17
 Melton 17
 Mercado 17
+Mn 17
 Mombasa 17
 Muncie 17
 Murillo 17
