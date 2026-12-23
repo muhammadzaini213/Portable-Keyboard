@@ -54,7 +54,7 @@ jobs:
       - name: Build
         run: |
           android/build.sh
-          plugins/build-plugin.sh plugins/emoji
+          for plugin in plugins/*/; do plugins/build-plugin.sh "$plugin"; done
       - name: The APKs ask for no permission and support Android 5.0
         run: |
           for apk in android/build/PortableKeyboard-debug.apk plugins/*/build/PortableKeyboard-*.apk; do
@@ -64,7 +64,11 @@ jobs:
             ls -l "$apk"
           done
           # Plugins have no icon in the app drawer.
-          if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging plugins/emoji/build/PortableKeyboard-Emoji.apk | grep launchable; then exit 1; fi
+          for apk in plugins/*/build/PortableKeyboard-*.apk; do
+            if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$apk" | grep launchable; then exit 1; fi
+          done
+          # Language plugins hold no code.
+          if unzip -l plugins/spanish/build/PortableKeyboard-Spanish.apk | grep "\.dex"; then exit 1; fi
       - name: Checks without a phone
         run: android/tests/jvm/run.sh
       - name: Build the typing test
@@ -72,7 +76,7 @@ jobs:
           android/tests/device/build.sh
           mkdir -p apk/device
           cp android/build/PortableKeyboard-debug.apk apk/
-          cp android/build/device/{test,crash,foreign,emoji}.apk apk/device/
+          cp android/build/device/{test,crash,foreign,emoji,clipboard,spanish}.apk apk/device/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PortableKeyboard
@@ -103,7 +107,7 @@ jobs:
       - name: Start the emulator
         run: android/tests/device/emulator.sh ${{ matrix.api }}
       - name: Type
-        timeout-minutes: 10
+        timeout-minutes: 12
         run: android/tests/device/run.sh apk/PortableKeyboard-debug.apk apk/device out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

@@ -39,21 +39,33 @@ class PluginsActivity : Activity() {
         list.addView(ui.title(R.string.plugins))
         list.addView(ui.text(R.string.plugins_intro, 14f, R.color.muted).apply { setPadding(0, ui.dp(4), 0, ui.dp(20)) })
         val installed = Plugins(this).scan()
-        list.addView(card(getString(R.string.plugin_emoji), R.string.plugin_emoji_text, installed.find { it.packageName == Plugins.EMOJI }))
-        for (other in installed) if (other.packageName != Plugins.EMOJI) {
-            // Its own label could claim anything; the package name cannot.
-            list.addView(card(other.packageName.removePrefix(Api.PACKAGE_PREFIX), null, other))
+        val known = listOf(
+            Triple(Plugins.EMOJI, R.string.plugin_emoji, R.string.plugin_emoji_text),
+            Triple(Plugins.CLIPBOARD, R.string.plugin_clipboard, R.string.plugin_clipboard_text),
+            Triple(Plugins.SPANISH, R.string.plugin_spanish, R.string.plugin_spanish_text),
+        )
+        for ((name, title, text) in known) {
+            list.addView(card(getString(title), getString(text), installed.find { it.packageName == name }))
+        }
+        for (other in installed) if (known.none { it.first == other.packageName }) {
+            // A stranger's label could claim anything, so it is left out; the package name cannot lie.
+            list.addView(card(other.label.ifEmpty { other.packageName.removePrefix(Api.PACKAGE_PREFIX) }, other.description, other))
         }
     }
 
-    private fun card(name: String, what: Int?, plugin: InstalledPlugin?) = ui.card().apply {
+    private fun card(name: String, what: String, plugin: InstalledPlugin?) = ui.card().apply {
         addView(TextView(context).apply {
             text = name
             textSize = 17f
             typeface = ui.medium
             setTextColor(getColorCompat(R.color.text))
         })
-        if (what != null) addView(ui.text(what, 14f, R.color.muted).apply { setPadding(0, ui.dp(4), 0, 0) })
+        if (what.isNotEmpty()) addView(TextView(context).apply {
+            text = what
+            textSize = 14f
+            setTextColor(getColorCompat(R.color.muted))
+            setPadding(0, ui.dp(4), 0, 0)
+        })
         addView(TextView(context).apply {
             text = status(plugin)
             textSize = 14f

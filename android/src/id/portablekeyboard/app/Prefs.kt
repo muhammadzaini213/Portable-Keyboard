@@ -61,6 +61,18 @@ class Prefs(context: Context) {
         edit.commit()
     }
 
+    /** When a plugin with a folder was first found missing, or 0. */
+    fun missingSince(plugin: String) = store.getLong("plugin.missing.$plugin", 0)
+
+    fun setMissingSince(plugin: String, time: Long) {
+        if (missingSince(plugin) != time) store.edit().putLong("plugin.missing.$plugin", time).apply()
+    }
+
+    /** The language plugin in use, or "" for Indonesian and English. */
+    var typing: String
+        get() = store.getString("typing", "").orEmpty()
+        set(value) = store.edit().putString("typing", value).apply()
+
     fun isOff(plugin: String) = store.getBoolean("plugin.off.$plugin", false)
 
     fun setOff(plugin: String, off: Boolean) = store.edit().putBoolean("plugin.off.$plugin", off).apply()

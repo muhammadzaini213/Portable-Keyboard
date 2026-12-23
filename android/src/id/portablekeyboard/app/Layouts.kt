@@ -1,14 +1,14 @@
 package id.portablekeyboard.app
 
 /** What a key does. */
-enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, NUMPAD, LETTERS, EMOJI }
+enum class KeyType { TEXT, SPACE, SHIFT, BACKSPACE, ENTER, SYMBOLS, MORE_SYMBOLS, NUMPAD, LETTERS, EMOJI, LANGUAGE }
 
 /** One key. [x] and [width] are in units: a keyboard is [KeyboardLayout.COLUMNS] units wide. */
-class Key(val type: KeyType, val text: String, val x: Float, val width: Float) {
+class Key(val type: KeyType, val text: String, val x: Float, val width: Float, private val own: String? = null) {
     val right get() = x + width
 
     /** What a long press offers, the nearest first. */
-    val alternatives: String get() = if (type == KeyType.TEXT) Layouts.alternatives[text].orEmpty() else ""
+    val alternatives: String get() = if (type == KeyType.TEXT) own ?: Layouts.alternatives[text].orEmpty() else ""
 }
 
 /** Rows of keys, placed as on Gboard (spec/KEYBOARD.md). No Android classes here, so it can be checked without a phone. */
@@ -25,7 +25,7 @@ class KeyboardLayout(val rows: List<List<Key>>) {
     val firstRow = rows.indexOfFirst { it.isNotEmpty() }
 
     /** Letter pages have capitals and take part in Shift. */
-    val hasLetters = rows[firstRow][0].text == "q"
+    val hasLetters = rows[firstRow][0].text.firstOrNull()?.isLetter() == true
 
     fun find(type: KeyType): Key? {
         for (row in rows) for (key in row) if (key.type == type) return key
@@ -44,24 +44,69 @@ class KeyboardLayout(val rows: List<List<Key>>) {
     }
 }
 
-object Layouts {
-    val letters = letters(",")
+/** The letters of a language: three rows, and what a long press offers where it differs from the usual. */
+class Alphabet(val name: String, val rows: List<String>, val alternatives: Map<String, String>) {
+    companion object {
+        /**
+         * Reads layout.txt of a language plugin (spec/PLUGINS.md):
+         *
+         *   name Español
+         *   row qwertyuiop        three of them
+         *   long a áàâ            as many as needed
+         *
+         * Null when it cannot be a keyboard.
+         */
+        fun read(lines: List<String>): Alphabet? {
+            var name = ""
+            val rows = ArrayList<String>()
+            val alternatives = HashMap<String, String>()
+            for (line in lines) {
+                val words = line.trim().split(' ').filter { it.isNotEmpty() }
+                when (words.firstOrNull()) {
+                    "name" -> name = words.drop(1).joinToString(" ")
+                    "row" -> rows.add(words.getOrNull(1) ?: return null)
+                    "long" -> alternatives[words.getOrNull(1) ?: return null] = words.getOrNull(2).orEmpty()
+                }
+            }
+            val fits = rows.size == 3 && rows[0].length <= 12 && rows[1].length <= 12 && rows[2].length <= 9
+            return if (name.isNotEmpty() && fits && rows.all { row -> row.all { it.isLetter() } }) Alphabet(name, rows, alternatives) else null
+        }
+    }
+}
 
-    /** The same while the Emoji plugin is on. */
-    val lettersWithEmoji = KeyboardLayout(letters.rows.dropLast(1) + listOf(
-        Row().add(KeyType.SYMBOLS, 1.5f).chars(",").add(KeyType.EMOJI, 1f)
-            .add(KeyType.SPACE, 4f).chars(".").add(KeyType.ENTER, 1.5f).keys
-    ))
+object Layouts {
+    /** The built-in language. */
+    val latin = Alphabet("", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), emptyMap())
+
+    val letters = letters(latin)
+
+    /** Letters with @ or / within reach, for e-mail and web address fields. */
+    val email = letters(latin, "@")
+    val url = letters(latin, "/")
+
+    /** The letter page. The [emoji] key and the [language] key each take one unit from the space bar. */
+    fun letters(alphabet: Alphabet, left: String = ",", emoji: Boolean = false, language: Boolean = false): KeyboardLayout {
+        fun wide(letters: String): List<Key> {
+            val width = Math.min(1f, KeyboardLayout.COLUMNS / letters.length)
+            return Row((KeyboardLayout.COLUMNS - width * letters.length) / 2).letters(letters, width, alphabet).keys
+        }
+        val bottom = Row().add(KeyType.SYMBOLS, 1.5f).chars(left)
+        if (emoji) bottom.add(KeyType.EMOJI, 1f)
+        if (language) bottom.add(KeyType.LANGUAGE, 1f)
+        bottom.add(KeyType.SPACE, 5f - (if (emoji) 1 else 0) - (if (language) 1 else 0)).chars(".").add(KeyType.ENTER, 1.5f)
+        return KeyboardLayout(listOf(
+            wide(alphabet.rows[0]), wide(alphabet.rows[1]),
+            Row().add(KeyType.SHIFT, 1.5f).letters(alphabet.rows[2], 7f / alphabet.rows[2].length, alphabet)
+                .add(KeyType.BACKSPACE, 1.5f).keys,
+            bottom.keys,
+        ))
+    }
 
     /** Under a plugin's panel. The way back is always the keyboard's own. */
     val panel = KeyboardLayout(listOf(
         emptyList(), emptyList(), emptyList(),
         Row().add(KeyType.LETTERS, 1.5f).add(KeyType.SPACE, 5.5f).add(KeyType.BACKSPACE, 1.5f).add(KeyType.ENTER, 1.5f).keys
     ))
-
-    /** Letters with @ or / within reach, for e-mail and web address fields. */
-    val email = letters("@")
-    val url = letters("/")
 
     val number = pad("-", null, ",", ".")
     val phone = pad("-", "+", "*", "#")
@@ -79,15 +124,6 @@ object Layouts {
 
     private const val PAD = 2.7f
     private const val SIDE = 1.9f
-
-    private fun letters(left: String) = KeyboardLayout(
-        listOf(
-            Row().chars("qwertyuiop").keys,
-            Row(0.5f).chars("asdfghjkl").keys,
-            Row().add(KeyType.SHIFT, 1.5f).chars("zxcvbnm").add(KeyType.BACKSPACE, 1.5f).keys,
-            bottomRow(KeyType.SYMBOLS, left),
-        )
-    )
 
     val symbols = KeyboardLayout(
         listOf(
@@ -146,6 +182,14 @@ object Layouts {
 
         fun keyOrSpace(text: String?, width: Float) =
             if (text == null) add(KeyType.SPACE, width) else add(KeyType.TEXT, width, text)
+
+        fun letters(letters: String, width: Float, alphabet: Alphabet): Row {
+            for (c in letters) {
+                keys.add(Key(KeyType.TEXT, c.toString(), x, width, alphabet.alternatives[c.toString()]))
+                x += width
+            }
+            return this
+        }
 
         fun chars(chars: String, width: Float = 1f): Row {
             for (c in chars) add(KeyType.TEXT, width, c.toString())

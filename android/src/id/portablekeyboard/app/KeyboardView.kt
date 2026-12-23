@@ -66,6 +66,18 @@ class KeyboardView(
             invalidate()
         }
 
+    /** Shows the clipboard sign on the bar while there is no word to suggest. */
+    var showClipboard = false
+        set(value) {
+            if (field != value) { field = value; invalidate() }
+        }
+
+    /** The language on the space bar, or "" when there is only one. */
+    var spaceLabel = ""
+        set(value) {
+            if (field != value) { field = value; invalidate() }
+        }
+
     var suggestions = Suggestions.NONE
         set(value) {
             if (field !== value) { field = value; invalidate() }
@@ -201,6 +213,7 @@ class KeyboardView(
 
     /** The filled place of the bar at [x], or -1. */
     private fun cell(x: Float): Int {
+        if (suggestions.shown.isEmpty()) return if (showClipboard && x < CLIPBOARD_DP * density) CLIPBOARD else -1
         val index = (x / width * CELLS).toInt().coerceIn(0, CELLS - 1)
         return if (suggestions.shown.getOrNull(index).isNullOrEmpty()) -1 else index
     }
@@ -401,6 +414,14 @@ class KeyboardView(
     private fun drawBar(canvas: Canvas) {
         val cell = width.toFloat() / CELLS
         val top = seeThrough.toFloat()
+        if (suggestions.shown.isEmpty() && showClipboard) {
+            rect.set(0f, top, CLIPBOARD_DP * density, overhang.toFloat())
+            if (pressedSuggestion == CLIPBOARD) {
+                fill.color = colorPressed
+                canvas.drawRect(rect, fill)
+            }
+            drawClipboard(canvas, colorMuted)
+        }
         suggestions.shown.forEachIndexed { i, word ->
             if (word.isEmpty()) return@forEachIndexed
             rect.set(i * cell, top, (i + 1) * cell, overhang.toFloat())
@@ -488,6 +509,7 @@ class KeyboardView(
             KeyType.NUMPAD -> drawText(canvas, "1234", smallPaint, color)
             KeyType.LETTERS -> drawText(canvas, "ABC", labelPaint, color)
             KeyType.EMOJI -> drawSmile(canvas, color)
+            KeyType.LANGUAGE -> drawGlobe(canvas, color)
             KeyType.SPACE -> drawSpace(canvas, colorMuted)
             KeyType.SHIFT -> drawShift(canvas, if (shift == Shift.State.ONCE) colorAccent else color)
             KeyType.BACKSPACE -> drawBackspace(canvas, color)
@@ -517,6 +539,21 @@ class KeyboardView(
         path.reset()
     }
 
+    private fun drawClipboard(canvas: Canvas, color: Int) {
+        path.addRoundRect(RectF(px(-7f), py(-8f), px(7f), py(9f)), 2 * density, 2 * density, Path.Direction.CW)
+        line(-3f, -10f, 3f, -10f, 3f, -6f, -3f, -6f, close = true)
+        line(-3f, 0f, 3f, 0f)
+        line(-3f, 4f, 3f, 4f)
+        drawPath(canvas, color)
+    }
+
+    private fun drawGlobe(canvas: Canvas, color: Int) {
+        path.addCircle(px(0f), py(0f), 9 * density, Path.Direction.CW)
+        path.addOval(RectF(px(-4f), py(-9f), px(4f), py(9f)), Path.Direction.CW)
+        line(-9f, 0f, 9f, 0f)
+        drawPath(canvas, color)
+    }
+
     private fun drawSmile(canvas: Canvas, color: Int) {
         path.addCircle(px(0f), py(0f), 9 * density, Path.Direction.CW)
         path.addArc(RectF(px(-4.5f), py(-4f), px(4.5f), py(5f)), 20f, 140f)
@@ -527,6 +564,10 @@ class KeyboardView(
 
     /** Small arrows: slide here to move the cursor. */
     private fun drawSpace(canvas: Canvas, color: Int) {
+        if (spaceLabel.isNotEmpty() && layout.hasLetters) {
+            drawText(canvas, spaceLabel, smallPaint, color)
+            return
+        }
         if (rect.width() < 120 * density) {
             // Too narrow for that, as on the number pads: the usual sign for a space.
             line(-8f, 0f, -8f, 5f, 8f, 5f, 8f, 0f)
@@ -580,6 +621,10 @@ class KeyboardView(
     companion object {
         const val OVERHANG_DP = 56
         const val BAR_DP = 42
+
+        /** For onSuggestion: the clipboard sign instead of a word. */
+        const val CLIPBOARD = 100
+        private const val CLIPBOARD_DP = 56
         private const val CELLS = 3
         private const val CURSOR_STEP_DP = 9f
         private const val LONG_PRESS_MS = 350L

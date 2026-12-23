@@ -1,4 +1,5 @@
 import android.text.InputType
+import id.portablekeyboard.app.Alphabet
 import id.portablekeyboard.app.Dictionary
 import id.portablekeyboard.app.Fields
 import id.portablekeyboard.app.KeyType
@@ -8,6 +9,7 @@ import id.portablekeyboard.app.Learned
 import id.portablekeyboard.app.PluginGuard
 import id.portablekeyboard.app.PluginStatus
 import id.portablekeyboard.app.Plugins
+import id.portablekeyboard.app.plugin.clipboard.History
 import id.portablekeyboard.app.plugin.emoji.EmojiList
 import id.portablekeyboard.app.plugin.emoji.Recent
 import id.portablekeyboard.plugin.Api
@@ -161,7 +163,8 @@ private fun plugins() {
     check("a good plugin is on", status() == PluginStatus.ON)
     check("another key is refused, whatever else is true", status(sameKey = false) == PluginStatus.OTHER_KEY &&
         status(sameKey = false, api = 0, crashed = true, off = true) == PluginStatus.OTHER_KEY)
-    check("another plugin API is not loaded", status(api = Api.VERSION - 1) == PluginStatus.OLD_PLUGIN &&
+    check("another plugin API is not loaded", status(api = Api.OLDEST - 1) == PluginStatus.OLD_PLUGIN && status(api = Api.OLDEST) == PluginStatus.ON &&
+        status(kind = "language") == PluginStatus.ON &&
         status(api = Api.VERSION + 1) == PluginStatus.OLD_KEYBOARD && status(kind = "new") == PluginStatus.OLD_KEYBOARD)
     check("a crashed or switched off plugin is off", status(crashed = true) == PluginStatus.CRASHED && status(off = true) == PluginStatus.OFF)
 
@@ -179,9 +182,10 @@ private fun plugins() {
 
     val panel = Layouts.panel
     check("covered rows have no keys", (0..3).all { panel.keyAt(0.2f, it.toFloat()).type == KeyType.LETTERS } && !panel.hasLetters)
-    check("the emoji key takes its place from the space bar", Layouts.lettersWithEmoji.hasLetters &&
-        Layouts.lettersWithEmoji.rows.last().map { it.type }.contains(KeyType.EMOJI) &&
-        Layouts.lettersWithEmoji.rows.last().last().right == KeyboardLayout.COLUMNS)
+    val both = Layouts.letters(Layouts.latin, emoji = true, language = true)
+    check("emoji and language keys take their place from the space bar", both.hasLetters &&
+        both.find(KeyType.EMOJI)?.x == 2.5f && both.find(KeyType.LANGUAGE)?.x == 3.5f && both.find(KeyType.SPACE)?.width == 3f &&
+        both.rows.last().last().right == KeyboardLayout.COLUMNS)
 
     val file = File("../plugins/emoji/assets/emoji.txt").readLines()
     val list = EmojiList.read(file.asSequence()) { it }
@@ -196,7 +200,61 @@ private fun plugins() {
         recent.list.size == 48 && Recent(recent.text()).list == recent.list)
 }
 
+private fun clipboard() {
+    val hour = History.KEEP_MS
+    var now = 1_000_000_000L
+    val history = History()
+    fun texts() = history.clips.map { it.text }
+    history.copied("satu", now, now); history.copied("dua\n\ttiga\\n", now + 1, now + 1)
+    check("clipboard: the newest first", texts() == listOf("dua\n\ttiga\\n", "satu"))
+    check("clipboard: survives saving", History(history.text()).let { h -> h.clips.map { it.text } == texts() && h.text() == history.text() })
+    check("clipboard: the same report twice is one copy", !history.copied("dua\n\ttiga\\n", now + 1, now + 9) && !history.copied("dua\n\ttiga\\n", 0, now + 9))
+    history.delete(history.clips[0])
+    check("clipboard: a deleted text stays away", !history.copied("dua\n\ttiga\\n", now + 1, now + 9) && texts() == listOf("satu") &&
+        !History(history.text()).copied("dua\n\ttiga\\n", now + 1, now + 9))
+    check("clipboard: until it is copied again", history.copied("dua\n\ttiga\\n", now + 10, now + 10) && texts().size == 2)
+    history.pin(history.clips[1], now)
+    check("clipboard: pinned first", texts()[0] == "satu" && history.clips[0].pinned)
+    now += hour + 100
+    check("clipboard: the rest expires after an hour", history.expire(now) && texts() == listOf("satu") && history.nextExpiry() == null)
+    check("clipboard: an old copy is not taken in", history.copied("lama", now - 2 * hour, now) && texts() == listOf("satu"))
+    history.copied("satu", now, now)
+    check("clipboard: copied again, still pinned", history.clips.single().pinned)
+    history.paused = true
+    history.copied("diam", now + 1, now + 1)
+    check("clipboard: nothing is kept while paused", texts() == listOf("satu") && History(history.text()).paused)
+    history.paused = false
+    check("clipboard: nor afterwards", !history.copied("diam", now + 1, now + 2))
+    for (i in 1..80) history.copied("$i", now + 10 + i, now + 10 + i)
+    check("clipboard: at most 50, and the pinned", history.clips.size == 51 && texts()[1] == "80")
+    history.clear()
+    check("clipboard: clearing leaves the pinned", texts() == listOf("satu"))
+    check("clipboard: a broken file is no problem", History("clip\nclip\tx\tab\\\nseen\tq\n\u0000\n").clips.size == 1)
+}
+
+private fun spanish() {
+    val alphabet = Alphabet.read(File("../plugins/spanish/assets/layout.txt").readLines())
+    check("the Spanish layout can be read", alphabet?.name == "Español" && alphabet.rows[1].endsWith("ñ"))
+    val page = Layouts.letters(alphabet!!, language = true)
+    check("ñ has a key of full width, and its own long press", page.find("ñ")?.width == 1f && page.find("ñ")?.right == 10f &&
+        page.find("o")?.alternatives?.take(3) == "9óº" && page.find("e")?.alternatives?.startsWith("3é") == true)
+    check("broken layouts are refused", listOf("", "name X\nrow abc", "name X\nrow a\nrow b\nrow", "name X\nrow a1\nrow b\nrow c",
+        "row a\nrow b\nrow c", "name X\nrow abcdefghijklmnop\nrow b\nrow c").all { Alphabet.read(it.lines()) == null })
+
+    val suggester = Suggester(listOf(Dictionary(File("../plugins/spanish/build/assets/words.dict").readBytes())))
+    fun fixed(typed: String, want: String?) {
+        val got = suggester.suggest(typed).correction
+        check("Spanish: correct $typed to ${want ?: "nothing"}" + if (got == want) "" else ", got $got", got == want)
+    }
+    for ((typed, want) in listOf("tambien" to "también", "espanol" to "español", "manana" to "mañana", "corazon" to "corazón",
+        "Arbol" to "Árbol", "graicas" to "gracias", "mañna" to "mañana", "hloa" to "hola")) fixed(typed, want)
+    for (typed in "esta está si sí solo nombré trabajó hola dámelo ordenador vosotros café Slafurry".split(' ')) fixed(typed, null)
+    check("Spanish: the accented word is offered", "está" in suggester.suggest("esta").shown)
+}
+
 fun main() {
+    clipboard()
+    spanish()
     plugins()
     suggestions()
     words()

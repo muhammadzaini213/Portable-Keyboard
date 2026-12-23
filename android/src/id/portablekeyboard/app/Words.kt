@@ -21,10 +21,20 @@ class Words(private val context: Context, private val show: (Suggestions) -> Uni
     @Volatile private var suggester: Suggester? = null
 
     init {
+        use(null)
+    }
+
+    /** Searches [language] from now on, or Indonesian and English. */
+    fun use(language: Language?) {
+        suggester = null
         background.post {
-            suggester = Suggester(listOf("id", "en").map { name ->
-                Dictionary(context.assets.open("$name.dict").use { it.readBytes() })
-            })
+            val next = try {
+                if (language != null) listOf(Dictionary(language.words()))
+                else listOf("id", "en").map { name -> Dictionary(context.assets.open("$name.dict").use { it.readBytes() }) }
+            } catch (e: Exception) { // a language plugin that is broken or was just removed
+                null
+            }
+            suggester = next?.let { Suggester(it) }
         }
     }
 

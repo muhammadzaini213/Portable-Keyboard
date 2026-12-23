@@ -16,9 +16,7 @@ class WordStore(private val context: Context) {
 
     private val file get() = File(context.noBackupFilesDir, "learned.txt")
 
-    private val unlocked
-        get() = Build.VERSION.SDK_INT < 24 ||
-            (context.getSystemService(Context.USER_SERVICE) as UserManager).isUserUnlocked
+    private val unlocked get() = unlocked(context)
 
     fun load() {
         if (loaded || !unlocked) return
@@ -44,5 +42,11 @@ class WordStore(private val context: Context) {
     fun clear() {
         learned.clear()
         if (unlocked) file.delete()
+    }
+
+    companion object {
+        /** False after a restart, until the screen lock was opened for the first time. */
+        fun unlocked(context: Context) = Build.VERSION.SDK_INT < 24 ||
+            (context.getSystemService(Context.USER_SERVICE) as UserManager).isUserUnlocked
     }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label">Portable Keyboard: Clipboard</string>
+    <string name="title">Clipboard</string>
+    <string name="pause">Jeda</string>
+    <string name="resume">Lanjutkan</string>
+    <string name="clear">Bersihkan</string>
+    <string name="pin">Sematkan</string>
+    <string name="unpin">Lepas sematan</string>
+    <string name="delete">Hapus</string>
+    <string name="empty">Teks yang kamu salin muncul di sini selama satu jam. Sematkan yang ingin disimpan.</string>
+    <string name="paused">Dijeda: yang kamu salin tidak disimpan.</string>
+</resources>

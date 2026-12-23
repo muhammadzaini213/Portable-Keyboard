@@ -1110,7 +1110,7 @@ upon 122
 victim 122
 wind 122
 DE 121
-Er 121
+ER 121
 address 121
 arms 121
 arrest 121
@@ -1714,7 +1714,7 @@ ugly 112
 weak 112
 weight 112
 whenever 112
-Al 111
+AL 111
 Russian 111
 San 111
 Saturday 111
@@ -3854,8 +3854,8 @@ Harris 91
 Janet 91
 Karl 91
 Korea 91
+MIA 91
 Marco 91
-Mia 91
 Natalie 91
 Nelson 91
 Norman 91
@@ -4368,8 +4368,8 @@ Halloween 88
 Harper 88
 Mario 88
 Mitchell 88
+PM 88
 Paula 88
-Pm 88
 Rex 88
 Ronnie 88
 Samantha 88
@@ -5304,7 +5304,7 @@ Muslim 83
 Naomi 83
 Pablo 83
 Pedro 83
-Se 83
+SE 83
 Seattle 83
 Shakespeare 83
 Sheila 83
@@ -5695,7 +5695,7 @@ wooden 82
 Agnes 81
 Asia 81
 Asian 81
-Ba 81
+BA 81
 Beverly 81
 Blair 81
 Boris 81
@@ -5727,7 +5727,7 @@ Shaw 81
 Stefan 81
 Stevie 81
 Sylvia 81
-Ta 81
+TA 81
 Tess 81
 Valerie 81
 WA 81
@@ -5926,7 +5926,7 @@ Avery 80
 Barnes 80
 Broadway 80
 Burke 80
-Cd 80
+CD 80
 Chelsea 80
 Cheryl 80
 Cuba 80
@@ -17232,12 +17232,12 @@ Manuela 47
 Monaco 47
 Mueller 47
 Neanderthals 47
-Os 47
+OS 47
 Palestinians 47
 Pilates 47
 Plymouth 47
 Popeye 47
-Rd 47
+RD 47
 Rhoda 47
 Rutledge 47
 Schiller 47
@@ -18157,10 +18157,10 @@ Landon 45
 Lanka 45
 Lockwood 45
 Loren 45
+MD 45
 Mach 45
 Mandela 45
 McGuire 45
-Md 45
 Mendez 45
 Mont 45
 Moroccan 45
@@ -18187,7 +18187,7 @@ Sana 45
 Sanford 45
 Savoy 45
 Seine 45
-Tb 45
+TB 45
 Tehran 45
 UCLA 45
 Venetian 45
@@ -20729,13 +20729,13 @@ wreak 41
 zeal 41
 zucchini 41
 AMA 40
+AV 40
 Abrams 40
 Ahab 40
 Alana 40
 Alberta 40
 Ankara 40
 Arcadia 40
-Av 40
 Bangladesh 40
 Baptiste 40
 Bolsheviks 40
@@ -27105,7 +27105,7 @@ Pulaski 29
 Quasimodo 29
 Richelieu 29
 Rubens 29
-Sc 29
+SC 29
 Seneca 29
 Sousa 29
 Starkey 29
@@ -27691,7 +27691,7 @@ Nettie 28
 Newsweek 28
 Nguyen 28
 Odell 28
-PMs 28
+PMS 28
 Parisians 28
 Pickering 28
 Poughkeepsie 28
@@ -28231,8 +28231,8 @@ Cervantes 27
 Chandigarh 27
 Chisholm 27
 Comte 27
+DEC 27
 Darin 27
-Dec 27
 Delacroix 27
 Eco 27
 Erie 27
@@ -30614,9 +30614,9 @@ Ochoa 23
 Paley 23
 Pius 23
 Pizarro 23
+RN 23
 Rangoon 23
 Reichstag 23
-Rn 23
 Rolodex 23
 SARS 23
 Sadat 23
@@ -34181,6 +34181,7 @@ Klimt 17
 Kwanzaa 17
 Lohengrin 17
 Lyell 17
+MN 17
 Macaulay 17
 Machiavellian 17
 Madelyn 17
@@ -34188,7 +34189,6 @@ Margery 17
 Marrakesh 17
 Melton 17
 Mercado 17
-Mn 17
 Mombasa 17
 Muncie 17
 Murillo 17

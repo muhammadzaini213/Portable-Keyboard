@@ -1,0 +1,9 @@
+name Español
+row qwertyuiop
+row asdfghjklñ
+row zxcvbnm
+long a áªàâäãåæ
+long i 8íìîï
+long n ń
+long o 9óºòôöõø
+long u 7úüùû

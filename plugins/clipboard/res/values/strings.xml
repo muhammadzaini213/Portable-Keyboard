@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label">Portable Keyboard: Clipboard</string>
+    <string name="title">Clipboard</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="clear">Clear</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="delete">Delete</string>
+    <string name="empty">What you copy appears here for an hour. Pin what you want to keep.</string>
+    <string name="paused">Paused: what you copy is not kept.</string>
+</resources>

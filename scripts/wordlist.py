@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Makes dictionaries/id.txt and dictionaries/en.txt from public word lists.
+"""Makes the word lists of the keyboard and its language plugins from public ones.
 
 Only needed to change the word lists themselves; the build uses the finished files.
 
-  wordlist.py id_50k.txt en_50k.txt american-english
+  wordlist.py id_50k.txt en_50k.txt american-english [es_50k.txt]
 
-  id_50k.txt, en_50k.txt   FrequencyWords, content/2018 (film subtitles)
+  id_50k.txt, …            FrequencyWords, content/2018 (film subtitles)
   american-english         SCOWL, as packaged by Debian (wamerican)
 
 Where they come from and their licences: dictionaries/README.md.
+Writes dictionaries/id.txt and en.txt, and plugins/spanish/words-es.txt.
 
 Output: one "word weight" per line, the most frequent first. A weight is 1 to 255 on a log scale
 that both languages share (13 more is twice as frequent). Weight 0: a known word that is never
@@ -17,9 +18,10 @@ suggested.
 import math
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "dictionaries"
+ROOT = Path(__file__).resolve().parent.parent
 BUILT_ID = re.compile(r"(me|ber|di|ke|pe|ter|se)[a-z]{4,}|[a-z]{3,}(an|asi|itas|is|ik|if)")
 WORD = re.compile(r"[a-z]+(-[a-z]+)*")
 
@@ -49,6 +51,13 @@ QUIET = set((
     "anjing bangsat bajingan brengsek keparat kontol memek ngentot entot jancok jancuk pelacur lonte "
     "sundal jalang perek pecun tolol goblok goblog bego idiot kampret tai bugil telanjang menelanjangi "
     "pemerkosa memperkosa diperkosa perkosa pemerkosaan banci bencong zakar pantatmu"
+).split())
+QUIET_ES = set((
+    "puta putas puto putos putita hijoputa mierda mierdas coño joder jodido jodida jodidos jodidas jode jodas "
+    "jodiendo jodí jódete cabrón cabrona cabrones gilipollas pendejo pendeja pendejos marica maricas maricón "
+    "maricones verga polla pollas zorra zorras culero pinche chingar chinga chingada chingado cojones follar "
+    "follando follado perra perras imbécil imbéciles violar violación violador violada tetas negrata negratas "
+    "bollera sudaca"
 ).split())
 
 # The English list has "didn" and "'t" apart. These are put together again, with the count of
@@ -97,7 +106,8 @@ def drop_typos(out, total, keep):
 def english(counts, scowl):
     total = sum(counts.values())
     common = {w for w in scowl if w.islower()}
-    names = {w.lower(): w for w in scowl if not w.islower() and "'" not in w}
+    # Sorted, so the result is always the same: "PM" wins over "Pm".
+    names = {w.lower(): w for w in sorted(scowl, reverse=True) if not w.islower() and "'" not in w}
     out = {}
     for rank, (word, count) in enumerate(counts.items()):
         if not WORD.fullmatch(word) or (len(word) == 1 and word not in "ai") or word in NT:
@@ -158,25 +168,68 @@ def indonesian(counts, english_counts, english_total, scowl):
     return out, total
 
 
-def quiet(word):
+WORD_ES = re.compile(r"[a-záéíóúüñ]+(-[a-záéíóúüñ]+)*")
+CAPITAL_ES = """España México Argentina Colombia Perú Chile Venezuela Ecuador Bolivia Uruguay Paraguay Cuba Guatemala
+Honduras Nicaragua Panamá Europa América Madrid Barcelona Sevilla Valencia Bogotá Lima Navidad Dios María José Juan
+Carlos Luis Pedro Miguel Antonio Francisco Ana Carmen Pablo Diego Jorge""".split()
+
+
+def plain(word):
+    """Without accents. ñ is a letter of its own and stays."""
+    apart = unicodedata.normalize("NFD", word.replace("ñ", "\0"))
+    return "".join(c for c in apart if not unicodedata.combining(c)).replace("\0", "ñ")
+
+
+def spanish(counts, english_counts, english_total, scowl):
+    total = sum(counts.values())
+    known = {w.lower() for w in scowl}
+    out = {}
+    for word, count in counts.items():
+        if not WORD_ES.fullmatch(word) or (len(word) == 1 and word not in "aeouy") or misread(word, counts.keys()):
+            continue
+        # Untranslated English and names. "he", "come" and "red" are Spanish too, and more common here.
+        there = english_counts.get(word, 0) / english_total
+        if word != "come" and count / total < there * (0.03 if word in known else 2):
+            continue
+        if weight(count / total) < 50 and word in english_counts:
+            continue
+        # "tambien": the accent was left out.
+        accented = max((counts.get(word[:i] + a + word[i + 1:], 0)
+                        for i, c in enumerate(word) for p, a in zip("aeioun", "áéíóúñ") if c == p), default=0)
+        if count < accented / 8:
+            continue
+        # "vámos": an accent too many. "trabajó" next to "trabajo" is a word.
+        if word != plain(word) and count < counts.get(plain(word), 0) / 400 and word not in ("dé", "sé"):
+            continue
+        out[word] = count
+    keep = {w for w, c in out.items() if weight(c / total) >= 45 or w != plain(w)}
+    drop_typos(out, total, keep)
+    for word in CAPITAL_ES:
+        out[word] = max(out.pop(word.lower(), 0), int(20 * total / 1e6))
+    return out, total
+
+
+def quiet(word, more):
     word = word.lower()
-    return "fuck" in word or word in QUIET or re.sub(r"(ku|mu|nya|lah|kah)$", "", word) in QUIET
+    return "fuck" in word or word in more or word in QUIET or re.sub(r"(ku|mu|nya|lah|kah)$", "", word) in QUIET
 
 
-def write(name, words, total):
-    rows = [(0 if quiet(w) else weight(c / total), w) for w, c in words.items()]
+def write(name, words, total, more=()):
+    rows = [(0 if quiet(w, more) else weight(c / total), w) for w, c in words.items()]
     rows.sort(key=lambda r: (-r[0], r[1]))
-    (OUT / f"{name}.txt").write_text("".join(f"{w} {n}\n" for n, w in rows), encoding="utf-8")
+    (ROOT / name).write_text("".join(f"{w} {n}\n" for n, w in rows), encoding="utf-8")
     print(f"{name}: {len(rows)} words")
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     id_counts, en_counts = read(sys.argv[1]), read(sys.argv[2])
     scowl = set(Path(sys.argv[3]).read_text(encoding="utf-8").split())
-    write("en", *english(en_counts, scowl))
-    write("id", *indonesian(id_counts, en_counts, sum(en_counts.values()), scowl))
+    write("dictionaries/en.txt", *english(en_counts, scowl))
+    write("dictionaries/id.txt", *indonesian(id_counts, en_counts, sum(en_counts.values()), scowl))
+    if len(sys.argv) == 5:
+        write("plugins/spanish/words-es.txt", *spanish(read(sys.argv[4]), en_counts, sum(en_counts.values()), scowl), QUIET_ES)
 
 
 if __name__ == "__main__":

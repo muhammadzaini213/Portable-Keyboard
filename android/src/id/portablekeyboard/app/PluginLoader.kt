@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import dalvik.system.PathClassLoader
 import id.portablekeyboard.plugin.Api
+import id.portablekeyboard.plugin.ClipboardListener
 import id.portablekeyboard.plugin.Panel
 import id.portablekeyboard.plugin.PanelFactory
 import id.portablekeyboard.plugin.PanelHost
@@ -15,7 +16,7 @@ class PluginLoader(private val context: Context) {
     private val plugins = Plugins(context)
 
     private class Loaded(val plugin: InstalledPlugin, val factory: PanelFactory, val context: Context)
-    private var loaded: Loaded? = null
+    private val loaded = HashMap<String, Loaded>()
 
     /**
      * Opens the panel of [packageName] and hands it to [show]. False when the plugin may not be
@@ -25,14 +26,26 @@ class PluginLoader(private val context: Context) {
         // Checked again right before its code runs: the package may have been replaced since.
         val plugin = plugins.find(packageName)?.takeIf { it.status == PluginStatus.ON } ?: return false
         return run(plugin) {
-            val ready = loaded?.takeIf { it.plugin.apk == plugin.apk && it.plugin.versionCode == plugin.versionCode }
-                ?: load(plugin).also { loaded = it }
+            val ready = ready(plugin)
             show(ready.factory.create(ready.context, host))
         }
     }
 
+    /** Tells [packageName] what was copied. False as in [open]. */
+    fun copied(packageName: String, host: PanelHost, text: String, time: Long): Boolean {
+        val plugin = plugins.find(packageName)?.takeIf { it.status == PluginStatus.ON } ?: return false
+        return run(plugin) {
+            val ready = ready(plugin)
+            (ready.factory as ClipboardListener).copied(ready.context, host, text, time)
+        }
+    }
+
+    private fun ready(plugin: InstalledPlugin): Loaded =
+        loaded[plugin.packageName]?.takeIf { it.plugin.apk == plugin.apk && it.plugin.versionCode == plugin.versionCode }
+            ?: load(plugin).also { loaded[plugin.packageName] = it }
+
     fun close(packageName: String, panel: Panel) {
-        val plugin = loaded?.plugin?.takeIf { it.packageName == packageName } ?: return
+        val plugin = loaded[packageName]?.plugin ?: return
         run(plugin) { panel.closed() }
     }
 
@@ -44,7 +57,7 @@ class PluginLoader(private val context: Context) {
             true
         } catch (e: Throwable) { // also a missing class or a full memory
             prefs.setCrashed(plugin.packageName, plugin.versionCode)
-            loaded = null
+            loaded.remove(plugin.packageName)
             false
         } finally {
             prefs.calling = ""

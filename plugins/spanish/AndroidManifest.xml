@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish for Portable Keyboard (spec/PLUGINS.md, "Language plugins"). Two files and no code. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="id.portablekeyboard.app.plugin.lang.es">
+
+    <application
+        android:label="@string/label"
+        android:description="@string/description"
+        android:icon="@drawable/ic_plugin"
+        android:hasCode="false"
+        android:allowBackup="false">
+
+        <!-- Only marks this package. There is no such class, and the permission lets no app but Android's own start it. -->
+        <service
+            android:name=".Marker"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="id.portablekeyboard.action.PLUGIN" />
+            </intent-filter>
+            <meta-data android:name="id.portablekeyboard.plugin.api" android:value="2" />
+            <meta-data android:name="id.portablekeyboard.plugin.kind" android:value="language" />
+        </service>
+    </application>
+</manifest>

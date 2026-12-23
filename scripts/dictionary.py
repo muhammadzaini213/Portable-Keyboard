@@ -3,6 +3,8 @@
 
   dictionary.py dictionaries/id.txt out/id.dict
 
+The language is the end of the list's name: id.txt, words-es.txt.
+
 The format is described in spec/SUGGESTIONS.md. Used by android/build.sh.
 """
 import sys
@@ -12,6 +14,7 @@ from pathlib import Path
 AFFIXES = {
     "id": ("nya ku mu lah kah pun", "di ke se ter ku nge"),
     "en": ("'s", ""),
+    "es": ("me te se lo la los las le les nos mente", ""),
 }
 
 
@@ -68,7 +71,7 @@ def main():
     alphabet = sorted(set("".join(words)))
     if len(alphabet) > 255:
         sys.exit("error: more than 255 different letters")
-    affixes = "|".join(AFFIXES.get(source.stem, ("", ""))).encode()
+    affixes = "|".join(AFFIXES.get(source.stem.split("-")[-1], ("", ""))).encode()
     data = b"PKD1" + bytes([len(alphabet)]) + "".join(alphabet).encode("utf-16-be")
     data += bytes([len(affixes)]) + affixes
     data += build(sorted(words.items()), {c: i for i, c in enumerate(alphabet)})

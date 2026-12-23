@@ -1,5 +1,7 @@
 package id.portablekeyboard.app
 
+import java.text.Normalizer
+
 /** What to show for a typed word. */
 class Suggestions(
     /** The word as it was typed. */
@@ -84,7 +86,8 @@ class Suggester(private val dictionaries: List<Dictionary>) {
         // "dont" and "im" need only their mark.
         if (first.cost <= MARK) return if (typed.length > 1) first else null
         // Abbreviations, codes and names in capitals are left alone.
-        if (typed.length < 3 || typed.none { it in "aeiou" } || !typed.all { it in 'a'..'z' }) return null
+        if (typed.length < 3 || typed.none { Keys.plain(it) in "aeiou" }) return null
+        if (!typed.all { c -> c in 'a'..'z' || dictionaries.any { it.letters.contains(c) } }) return null
         if (first.weight < 60 || first.cost > (if (typed.length >= 7) 150 else 110)) return null
         if (first.score < 0) return null
         val second = whole.getOrNull(1)
@@ -148,7 +151,7 @@ class Suggester(private val dictionaries: List<Dictionary>) {
         var least = row[0]
         for (j in 1..n) {
             val t = typed[j - 1]
-            var cost = before[j - 1] + if (t == c) 0 else Keys.swapCost(t, c) + if (depth == 1 && j == 1) FIRST else 0
+            var cost = before[j - 1] + if (t == c) 0 else Keys.swapCost(t, c) + if (depth == 1 && j == 1 && Keys.plain(t) != Keys.plain(c)) FIRST else 0
             cost = minOf(cost, before[j] + missing, row[j - 1] + extra(j))
             if (depth > 1 && j > 1 && t == lower[depth - 1] && typed[j - 2] == c && t != c) {
                 cost = minOf(cost, rows[depth - 2][j - 2] + SWAPPED)
@@ -222,6 +225,15 @@ object Keys {
     private const val NEIGHBOUR = 60
     private const val OTHER = 110
     private const val VOWEL = 85
+    private const val ACCENT = 8 // "tambien" for "también"
+    private const val WRONG_ACCENT = 120 // nobody types an accent by mistake
+
+    /** Letters without their accents, up to the end of the Latin letters. */
+    private val plain = CharArray(0x250) { i ->
+        Normalizer.normalize(i.toChar().toString(), Normalizer.Form.NFD)[0]
+    }
+
+    fun plain(c: Char): Char = if (c.code < plain.size) plain[c.code] else c
     private val near = Array(26) { BooleanArray(26) }
 
     init {
@@ -234,7 +246,14 @@ object Keys {
         }
     }
 
-    fun swapCost(a: Char, b: Char): Int = when {
+    /** What it costs to read the typed letter [typed] as [meant]. */
+    fun swapCost(typed: Char, meant: Char): Int {
+        val a = plain(typed)
+        val b = plain(meant)
+        return if (a == b) (if (a == typed) ACCENT else WRONG_ACCENT) else plainCost(a, b)
+    }
+
+    private fun plainCost(a: Char, b: Char): Int = when {
         a !in 'a'..'z' || b !in 'a'..'z' -> OTHER
         near[a - 'a'][b - 'a'] -> NEIGHBOUR
         a in "aeiou" && b in "aeiou" -> VOWEL

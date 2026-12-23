@@ -1,0 +1,4 @@
+-dontobfuscate
+-dontoptimize
+-dontwarn **
+-keep class * implements id.portablekeyboard.plugin.PanelFactory
