@@ -51,8 +51,14 @@ see() { # waits until this text is on the screen
     echo "FAIL  '$1' is not on the screen"
     exit 1
 }
-tap() { # taps the middle of the first thing with this text
+tap() { # taps the middle of the first thing with this text, further down if need be
     local b
+    for _ in 1 2 3; do
+        dump
+        if grep -q "text=\"$1\"" "$screen"; then break; fi
+        $adb shell input swipe 540 1400 540 700 400
+        sleep 1
+    done
     see "text=\"$1\""
     b="$(grep -oE "text=\"$1\"[^>]*bounds=\"[^\"]*\"" "$screen" | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')"
     read -r x1 y1 x2 y2 <<< "$b"
@@ -78,8 +84,6 @@ EMOJI=id.portablekeyboard.app.plugin.emoji
 plugins_screen() { # what the Plugins screen says; the app speaks Indonesian since the check above
     $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
     sleep 1
-    dump
-    grep -q 'text="Plugin"' "$screen" || $adb shell input swipe 200 900 200 300 300
     tap "Plugin"
     see "$1"
     $adb exec-out screencap -p > "$out/plugins-$2.png"
@@ -117,8 +121,6 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
     # The clear button. The app speaks Indonesian since the language check above.
     $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
     sleep 1
-    dump
-    grep -q 'text="Hapus kata yang dipelajari"' "$screen" || $adb shell input swipe 200 500 200 100 300
     tap "Hapus kata yang dipelajari"
     tap "H[Aa][Pp][Uu][Ss]" # some Androids show buttons in capitals
     left="$($adb shell ls /data/data/id.portablekeyboard.app/no_backup | tr -d '\r')"
