@@ -16,13 +16,13 @@ $adb install -r "$2"
 # Emulators have a hardware keyboard; show ours anyway.
 $adb shell settings put secure show_ime_with_hard_keyboard 1
 
-# The setup screen before and after, without touching anything.
+# The setup screen before and after, without touching anything. Android 5 garbles the check mark.
 setup() {
     $adb shell am start -W -n id.portablekeyboard.app/.SetupActivity > /dev/null
     sleep 2
     $adb exec-out screencap -p > "$out/setup-$1.png"
     $adb shell uiautomator dump /sdcard/setup.xml > /dev/null
-    done_steps="$($adb shell cat /sdcard/setup.xml | { grep -o 'text="✓ Done"' || true; } | wc -l)"
+    done_steps="$($adb shell cat /sdcard/setup.xml | { grep -o 'Done"' || true; } | wc -l)"
     [[ "$done_steps" == "$2" ]] || { echo "FAIL  setup screen '$1': $done_steps steps done, expected $2"; exit 1; }
     echo "ok    setup screen: $1"
     $adb shell input keyevent 3 # home
