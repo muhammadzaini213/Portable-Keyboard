@@ -32,9 +32,11 @@
 
 **Nothing gets lost:** with two thumbs, the next key may land before the last one lifts — both letters are typed, in order.
 
-**Follows the field:** capitals at the start of a sentence, numbers first in number fields, and an Enter key that searches, sends or moves on.
+**Follows the field:** capitals at the start of a sentence, big digits in number fields, `@` and `/` within reach for addresses, and an Enter key that searches, sends or moves on.
 
 **Long press for more:** digits on the top row, accents, and related punctuation. A second symbol page has the rest.
+
+**Cursor on the space bar:** slide to move it — hold to switch to another keyboard.
 
 **Old phones too:** Android 5.0 and newer.
 
@@ -98,6 +100,7 @@ Portable-Keyboard/
 │   │   ├── KeyboardService.kt       # the input method: types into the app
 │   │   ├── KeyboardView.kt          # draws the keys, turns touches into key presses
 │   │   ├── Layouts.kt               # letter and symbol pages
+│   │   ├── Fields.kt                # which page a text field gets
 │   │   ├── Shift.kt                 # once, locked, off, automatic capitals
 │   │   └── SetupActivity.kt         # turn on, choose, try
 │   └── tests/

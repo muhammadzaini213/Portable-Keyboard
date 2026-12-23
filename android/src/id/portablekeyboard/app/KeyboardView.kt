@@ -18,12 +18,18 @@ class KeyboardView(
     context: Context,
     private val onKey: (Key) -> Unit,
     private val onAlternative: (String) -> Unit,
+    private val onCursor: (Int) -> Unit,
+    private val onLongSpace: () -> Unit,
 ) : View(context) {
 
     enum class EnterIcon { NEW_LINE, GO, SEARCH, SEND, DONE, PREVIOUS }
 
     /** One finger. [key] is null once its press is over or was typed early. */
-    private class Finger(var key: Key?, var x: Float)
+    private class Finger(var key: Key?, var x: Float) {
+        /** Where the last cursor step was made, while sliding on the space bar. */
+        var cursorX = x
+        var movesCursor = false
+    }
 
     /** The open row of alternatives: [items] side by side from [left], in units. */
     private class Popup(val finger: Finger, val items: List<String>, val left: Float, val row: Int) {
@@ -175,6 +181,7 @@ class KeyboardView(
                 return
             }
         }
+        if (old.type == KeyType.SPACE && slideOnSpace(finger)) return
         val key = keyAt(event, index)
         if (key === old) return
         if (!old.typesOnLift) {
@@ -201,13 +208,32 @@ class KeyboardView(
         invalidate()
     }
 
+    /** True while [finger] moves the cursor instead of pressing the space bar. */
+    private fun slideOnSpace(finger: Finger): Boolean {
+        val step = units(CURSOR_STEP_DP * density)
+        if (!finger.movesCursor) {
+            if (Math.abs(finger.x - finger.cursorX) < 2 * step) return false
+            finger.movesCursor = true
+            finger.cursorX = finger.x
+            hold(null)
+            invalidate()
+            return true
+        }
+        val steps = ((finger.x - finger.cursorX) / step).toInt()
+        if (steps != 0) {
+            finger.cursorX += steps * step
+            onCursor(steps)
+        }
+        return true
+    }
+
     /** Types what a lifted finger was on: a key, or an alternative from its popup. */
     private fun type(finger: Finger, key: Key) {
         val popup = popup
         if (popup != null && popup.finger === finger) {
             this.popup = null
             onAlternative(cased(popup.items[popup.selected]))
-        } else {
+        } else if (!finger.movesCursor) {
             onKey(key)
         }
     }
@@ -219,12 +245,19 @@ class KeyboardView(
         removeCallbacks(longPress)
         popup = null
         held = finger
-        if (finger?.key?.alternatives?.isNotEmpty() == true) postDelayed(longPress, LONG_PRESS_MS)
+        val key = finger?.key ?: return
+        if (key.alternatives.isNotEmpty() || key.type == KeyType.SPACE) postDelayed(longPress, LONG_PRESS_MS)
     }
 
     private fun openPopup() {
         val finger = held ?: return
         val key = finger.key ?: return
+        if (key.type == KeyType.SPACE) {
+            finger.key = null
+            invalidate()
+            onLongSpace()
+            return
+        }
         // The first one sits right above the key; the rest go to where there is room.
         val toLeft = key.x + key.width / 2 > KeyboardLayout.COLUMNS / 2
         val items = key.alternatives.map { it.toString() }.let { if (toLeft) it.reversed() else it }
@@ -356,7 +389,7 @@ class KeyboardView(
             KeyType.SYMBOLS -> drawText(canvas, "?123", labelPaint, color)
             KeyType.MORE_SYMBOLS -> drawText(canvas, "=\\<", labelPaint, color)
             KeyType.LETTERS -> drawText(canvas, "ABC", labelPaint, color)
-            KeyType.SPACE -> Unit
+            KeyType.SPACE -> drawSpace(canvas, colorMuted)
             KeyType.SHIFT -> drawShift(canvas, if (shift == Shift.State.ONCE) colorAccent else color)
             KeyType.BACKSPACE -> drawBackspace(canvas, color)
             KeyType.ENTER -> drawEnter(canvas, color)
@@ -383,6 +416,14 @@ class KeyboardView(
         iconPaint.style = if (filled) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
         canvas.drawPath(path, iconPaint)
         path.reset()
+    }
+
+    /** Small arrows: slide here to move the cursor. */
+    private fun drawSpace(canvas: Canvas, color: Int) {
+        if (rect.width() < 120 * density) return
+        line(-14f, -4f, -18f, 0f, -14f, 4f)
+        line(14f, -4f, 18f, 0f, 14f, 4f)
+        drawPath(canvas, color)
     }
 
     private fun drawShift(canvas: Canvas, color: Int) {
@@ -426,6 +467,7 @@ class KeyboardView(
 
     companion object {
         const val OVERHANG_DP = 56
+        private const val CURSOR_STEP_DP = 9f
         private const val LONG_PRESS_MS = 350L
         private const val REPEAT_DELAY_MS = 400L
         private const val REPEAT_MS = 50L
