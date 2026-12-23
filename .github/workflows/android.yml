@@ -14,6 +14,7 @@ on:
       - ".github/workflows/android.yml"
   pull_request:
     paths: *paths
+  # By hand, it also takes the pictures of the user guide.
   workflow_dispatch:
 
 permissions:
@@ -117,5 +118,35 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: ${{ matrix.part }}-android-${{ matrix.api }}
+          path: out
+          retention-days: 7
+
+  guide:
+    name: User guide pictures, ${{ matrix.lang }}
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, id]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PortableKeyboard
+          path: apk
+      - name: Start the emulator
+        run: android/tests/device/emulator.sh 34
+      - name: Type
+        timeout-minutes: 12
+        run: android/tests/device/run.sh apk/PortableKeyboard-debug.apk apk/device out guide-${{ matrix.lang }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: guide-${{ matrix.lang }}
           path: out
           retention-days: 7

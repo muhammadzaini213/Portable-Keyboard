@@ -13,7 +13,7 @@ IME=id.portablekeyboard.app/.KeyboardService
 TEST=id.portablekeyboard.test
 out="$3"
 part="$4"
-[[ "$part" == typing || "$part" == comfort || "$part" == speed ]] || { echo "error: no part $part" >&2; exit 1; }
+[[ "$part" == typing || "$part" == comfort || "$part" == speed || "$part" == guide-* ]] || { echo "error: no part $part" >&2; exit 1; }
 mkdir -p "$out"
 
 $adb install -r "$1"
@@ -142,6 +142,57 @@ screen tablet 1600x2560 320
 screen tablet-landscape 2560x1600 320
 $adb shell wm size reset
 $adb shell wm density reset
+collect
+judge
+exit
+fi
+
+if [[ "$part" == guide-* ]]; then # the pictures of the user guide, see docs/user-guide/source
+lang="${part#guide-}"
+guide() { $adb shell am instrument -w -e suite "$1" -e lang "$lang" -e name "${2:-}" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1${2:-}.txt"; }
+picture() { sleep 1; $adb exec-out screencap -p > "$out/guide-$1.png"; }
+open() { $adb shell am start -W -n "id.portablekeyboard.app/.$1" > /dev/null; sleep 2; }
+if [[ "$lang" == en ]]; then
+    open SettingsActivity
+    tap "Bahasa aplikasi"
+    tap "English"
+    $adb shell input keyevent 3
+    theme_row="Theme" light="Light" dark="Dark" plugins="Plugins"
+else
+    theme_row="Tema" light="Terang" dark="Gelap" plugins="Plugin"
+fi
+$adb shell ime disable "$IME"
+open SetupActivity
+picture setup-off
+$adb shell ime enable "$IME"
+$adb shell ime set "$IME"
+open SetupActivity
+picture setup-ready
+open SettingsActivity
+picture settings-1
+$adb shell input swipe 540 1500 540 500 600
+picture settings-2
+$adb shell input swipe 540 1500 540 300 600
+picture settings-3
+guide guide
+for look in "light:$light" "dark:$dark"; do
+    open SettingsActivity
+    tap "$theme_row"
+    [[ "$look" != light:* ]] || picture theme-dialog
+    tap "${look#*:}"
+    $adb shell input keyevent 3
+    guide guide-look "${look%%:*}"
+done
+open SettingsActivity
+tap "$theme_row"
+tap "$([[ "$lang" == en ]] && echo "Dark gold" || echo "Emas gelap")"
+tap "$plugins"
+picture plugins-missing
+for plugin in emoji clipboard spanish; do $adb install "$2/$plugin.apk"; done
+guide guide-plugins
+open SettingsActivity
+tap "$plugins"
+picture plugins-on
 collect
 judge
 exit
