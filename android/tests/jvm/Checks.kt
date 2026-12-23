@@ -1,9 +1,13 @@
 import android.text.InputType
+import id.portablekeyboard.app.Dictionary
 import id.portablekeyboard.app.Fields
 import id.portablekeyboard.app.KeyType
 import id.portablekeyboard.app.KeyboardLayout
 import id.portablekeyboard.app.Layouts
+import id.portablekeyboard.app.Learned
 import id.portablekeyboard.app.Shift
+import id.portablekeyboard.app.Suggester
+import java.io.File
 
 private var failed = 0
 
@@ -75,7 +79,58 @@ private fun fields() {
     ).all { Fields.isPassword(it) } && !Fields.isPassword(InputType.TYPE_CLASS_TEXT))
 }
 
+private fun suggestions() {
+    val dictionaries = listOf("id", "en").map { Dictionary(File("build/assets/$it.dict").readBytes()) }
+    val suggester = Suggester(dictionaries)
+    fun fixed(typed: String, want: String?) {
+        val got = suggester.suggest(typed).correction
+        check("correct $typed to ${want ?: "nothing"}" + if (got == want) "" else ", got $got", got == want)
+    }
+    fun offers(typed: String, want: String) {
+        val got = suggester.suggest(typed).shown
+        check("$typed offers $want" + if (want in got) "" else ", got $got", want in got)
+    }
+
+    for ((typed, want) in listOf(
+        "yagn" to "yang", "tidk" to "tidak", "tdak" to "tidak", "selmat" to "selamat", "pagj" to "pagi", "dimna" to "dimana",
+        "sekaarng" to "sekarang", "menggunkaan" to "menggunakan", "komputr" to "komputer", "indonesa" to "Indonesia",
+        "recieve" to "receive", "becuase" to "because", "thsi" to "this", "dont" to "don't", "im" to "I'm",
+        "Selmat" to "Selamat", "SELMAT" to "SELAMAT",
+    )) fixed(typed, want)
+    // Real words of either language, chat words, abbreviations and names stay as they are.
+    for (typed in ("yang teh makan the colour banget gak yg bgt gw kmrn laptopnya anak-anak mobil-mobilan " +
+        "ditelepon Jakarta Slafurry kubernetes keyboard hp b s wkwkwk").split(' ')) fixed(typed, null)
+
+    offers("sela", "selamat"); offers("mak", "makan"); offers("bec", "because"); offers("Jak", "Jakarta")
+    offers("sekar", "sekarang"); offers("th", "the")
+    check("offensive words are known but not offered", suggester.knows("anjing") &&
+        listOf("anjin", "bangsa", "fuc", "shi").all { t -> suggester.suggest(t).shown.drop(1).none { it in listOf("anjing", "bangsat", "fuck", "shit") } })
+    check("nothing for nothing", suggester.suggest("").shown.isEmpty() && suggester.suggest("a".repeat(60)).shown.isEmpty())
+    check("strange letters do no harm", listOf("é", "日本", "a'b--c''", "--", "''").all { suggester.suggest(it).correction == null })
+
+    val learned = Learned()
+    check("a word is learned the second time", !learned.typed("Slafurry") && learned.typed("Slafurry") && learned.knows("slafurry"))
+    check("a learned word is offered", "Slafurry" in suggester.suggest("slaf", learned).shown.map { it.replaceFirstChar(Char::uppercase) })
+    check("words with digits are not learned", !learned.add("abc123") && !learned.add("a@b"))
+    val copy = Learned().apply { load(learned.text()) }
+    check("learned words survive saving", copy.knows("Slafurry"))
+    check("a word typed once is not saved", Learned().apply { typed("rahasia") }.text().isEmpty())
+    learned.clear()
+    check("clearing forgets", !learned.knows("Slafurry") && learned.text().isEmpty())
+
+    val sizes = listOf("id", "en").map { File("build/assets/$it.dict").length() }
+    check("dictionaries are within 1 MB each", sizes.all { it < 1_000_000 })
+    val words = File("../dictionaries/id.txt").readLines().take(4000).map { it.substringBefore(' ') }
+    repeat(2) { words.forEach { suggester.suggest(it) } }
+    val start = System.nanoTime()
+    words.forEach { suggester.suggest(it.dropLast(1) + "x") }
+    val each = (System.nanoTime() - start) / 1000 / words.size
+    println("      $each microseconds for a misspelled word on this computer")
+    check("a suggestion takes under 10 ms here", each < 10_000)
+}
+
 fun main() {
+    suggestions()
     layouts()
     fields()
     shift()

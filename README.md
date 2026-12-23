@@ -103,6 +103,9 @@ Portable-Keyboard/
 │   │   ├── KeyboardView.kt          # draws the keys, turns touches into key presses
 │   │   ├── Layouts.kt               # letter and symbol pages
 │   │   ├── Fields.kt                # which page a text field gets
+│   │   ├── Dictionary.kt            # reads a dictionary file
+│   │   ├── Suggester.kt             # finds and scores words
+│   │   ├── Learned.kt               # words the user taught
 │   │   ├── Shift.kt                 # once, locked, off, automatic capitals
 │   │   ├── Feedback.kt              # vibration and sound
 │   │   ├── Prefs.kt                 # settings
@@ -112,9 +115,13 @@ Portable-Keyboard/
 │   └── tests/
 │       ├── jvm/                     # checks without a phone
 │       └── device/                  # types with the real keyboard in an emulator (CI)
+├── dictionaries/                    # Indonesian and English word lists, sources and licences
 ├── docs/                            # GitHub Pages site
 ├── spec/                            # roadmap, keyboard, suggestions, plugins
-├── scripts/version.py               # bump / check the version
+├── scripts/
+│   ├── version.py                   # bump / check the version
+│   ├── wordlist.py                  # makes the word lists from their sources
+│   └── dictionary.py                # word list → the file the keyboard reads
 ├── VERSION                          # MAJOR.MINOR.PATCH+BUILD_COUNT
 └── mise.toml                        # Java, Kotlin
 ```
@@ -123,7 +130,7 @@ Portable-Keyboard/
 
 Copyright (C) 2026 Muhammad Zaini
 
-GPL-3.0-or-later — see [LICENSE](LICENSE).
+GPL-3.0-or-later — see [LICENSE](LICENSE). The word lists are CC BY-SA 4.0 — see [dictionaries/](dictionaries/README.md).
 
 ## Privacy
 

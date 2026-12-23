@@ -67,7 +67,7 @@ find_kotlin_lib() {
 check_tools() {
     [[ -d "$BT" ]] || die "build-tools $BUILD_TOOLS_VERSION not found in $ANDROID_HOME"
     [[ -f "$ANDROID_JAR" ]] || die "android-$TARGET_SDK platform not found in $ANDROID_HOME"
-    for t in java javac jar keytool zip; do
+    for t in python3 java javac jar keytool zip; do
         command -v "$t" >/dev/null || die "'$t' not found on PATH"
     done
     find_kotlin_lib
@@ -87,6 +87,12 @@ build() {
     done
     "$BT/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
 
+    log "dictionaries"
+    rm -rf "$OUT/assets"
+    for list in ../dictionaries/*.txt; do
+        python3 ../scripts/dictionary.py "$list" "$OUT/assets/$(basename "$list" .txt).dict"
+    done
+
     log "aapt2: link manifest + resources"
     "$BT/aapt2" link \
         -I "$ANDROID_JAR" \
@@ -96,6 +102,7 @@ build() {
         --version-code "$VERSION_CODE" \
         --version-name "$VERSION_NAME" \
         --java "$OUT/gen" \
+        -A "$OUT/assets" \
         -o "$APK_UNSIGNED" \
         "$OUT/res.zip"
 
