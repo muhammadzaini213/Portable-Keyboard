@@ -28,8 +28,8 @@ def esc(s):
 
 
 def U(key, texts=L):
-    """A label exactly as the app shows it."""
-    return mk.ui(esc(texts[key]))
+    """A label exactly as the app shows it. Lato has no check mark."""
+    return mk.ui(esc(texts[key]).replace("✓", '<font name="Symbol">✓</font>'))
 
 
 def Q(key, texts=L):
@@ -46,7 +46,7 @@ def fig(caption, *names, marks=(), legend=None, width=None, top=0, bottom=None):
     """One picture or several side by side. marks: (picture number, x, y) in screen pixels.
     top, bottom: show only this part of the screen."""
     parts = [Image.open(shots / f"guide-{n}.png").convert("RGB") for n in names]
-    parts = [im.crop((0, top, im.width, bottom or im.height)) for im in parts]
+    parts = [im.crop((0, top, im.width, bottom or (BOTTOM if top == KEYS else im.height))) for im in parts]
     scale, gap = 0.5, 36
     sized = [im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS) for im in parts]
     sheet = Image.new("RGB", (sum(i.width for i in sized) + gap * (len(sized) - 1), max(i.height for i in sized)), "white")
@@ -61,11 +61,12 @@ def fig(caption, *names, marks=(), legend=None, width=None, top=0, bottom=None):
     return mk.figure(name, caption, marks=points, legend=legend, width=width or {1: 0.42, 2: 0.7, 3: 0.95}[len(names)])
 
 
-KEYS = 1330  # the keyboard and a little of the app above it
+KEYS = 900  # the keyboard and the last lines of the chat above it
+BOTTOM = 1794  # above Android's own buttons
+LETTER_MARKS = [(0, 540, 1175), (0, 1005, 1195), (0, 32, 1548), (0, 1052, 1548), (0, 32, 1682), (0, 400, 1722), (0, 1052, 1682)]
 cover = work / "cover.png"
 with Image.open(shots / "guide-suggestions.png") as im:
-    w = im.width
-    im.convert("RGB").crop((0, im.height - 130 - w // 2 - 330, w, im.height - 130 - 330 + 0)).resize((1500, 750), Image.LANCZOS).save(cover)
+    im.convert("RGB").crop((0, 1254, 1080, 1794)).resize((1500, 750), Image.LANCZOS).save(cover)
 
 mk.WORDS.update(t({}, {"figure": "Gambar", "contents": "Daftar Isi", "edition": "Edisi"}))
 if lang == "id":
@@ -162,7 +163,18 @@ story += mk.chapter("3", t("Typing", "Mengetik"),
                     t("The keys, and what happens when you hold or slide them.", "Tombol-tombolnya, dan apa yang terjadi saat tombol ditahan atau digeser."),
                     t("The keyboard", "Keyboard"))
 story += [
-    mk.H2F(t("The letters", "Halaman huruf"), fig(t("The letter page.", "Halaman huruf."), "empty", top=KEYS, width=0.62, marks=LETTER_MARKS, legend=[
+    mk.H2(t("Typing a letter", "Mengetik huruf")),
+    mk.P(t("A letter is typed when the finger lifts. If you touched the wrong key, slide to the right one before lifting.",
+           "Huruf diketik saat jari diangkat. Kalau salah menyentuh tombol, geser ke tombol yang benar sebelum mengangkat jari.")),
+    mk.H2(t("Capitals", "Huruf besar")),
+    mk.P(t("Shift turns itself on at the start of a sentence, where the app asks for it. Its arrow then has the colour of the theme. Tap it to turn it off. After two quick taps the whole key is coloured and every letter is a capital, until you tap it once more.",
+           "Shift menyala sendiri di awal kalimat kalau aplikasinya meminta. Tanda panahnya lalu berwarna sesuai tema. Ketuk untuk mematikannya. Setelah dua ketukan cepat, seluruh tombolnya berwarna dan semua huruf menjadi besar, sampai diketuk sekali lagi.")),
+    mk.H2(t("The space bar", "Tombol spasi")),
+    *mk.bullets([
+        t("<b>Move the cursor:</b> slide left or right along the space bar. No space is typed.", "<b>Menggeser kursor:</b> geser jari ke kiri atau kanan di tombol spasi. Spasi tidak ikut terketik."),
+        t("<b>Change the keyboard:</b> hold the space bar and choose from Android's list.", "<b>Mengganti keyboard:</b> tahan tombol spasi lalu pilih dari daftar Android."),
+    ]),
+    mk.H2F(t("The letter page", "Halaman huruf"), fig(t("The letter page.", "Halaman huruf."), "empty", top=KEYS, width=0.62, marks=LETTER_MARKS, legend=[
         t("<b>Bar.</b> Suggestions appear here while you type; see chapter 4.", "<b>Baris saran.</b> Saran kata muncul di sini saat mengetik; lihat bab 4."),
         t("<b>Digits.</b> Hold a key of the top row to type the small digit in its corner.", "<b>Angka.</b> Tahan tombol di baris teratas untuk mengetik angka kecil di sudutnya."),
         t("<b>Shift.</b> One tap for one capital, two quick taps for capitals only.", "<b>Shift.</b> Satu ketukan untuk satu huruf besar, dua ketukan cepat untuk huruf besar semua."),
@@ -171,11 +183,6 @@ story += [
         t("<b>Space bar.</b> Types a space, moves the cursor and changes the keyboard.", "<b>Spasi.</b> Mengetik spasi, menggeser kursor, dan mengganti keyboard."),
         t("<b>Enter.</b> Starts a new line, or does what the field asks for: search, send, go on.", "<b>Enter.</b> Membuat baris baru, atau melakukan yang diminta kolomnya: mencari, mengirim, atau lanjut."),
     ])),
-    mk.P(t("A letter is typed when the finger lifts. If you touched the wrong key, slide to the right one before lifting.",
-           "Huruf diketik saat jari diangkat. Kalau salah menyentuh tombol, geser ke tombol yang benar sebelum mengangkat jari.")),
-    mk.H2(t("Capitals", "Huruf besar")),
-    mk.P(t("Shift turns itself on at the start of a sentence, where the app asks for it. Its arrow then has the colour of the theme. Tap it to turn it off. After two quick taps the whole key is coloured and every letter is a capital, until you tap it once more.",
-           "Shift menyala sendiri di awal kalimat kalau aplikasinya meminta. Tanda panahnya lalu berwarna sesuai tema. Ketuk untuk mematikannya. Setelah dua ketukan cepat, seluruh tombolnya berwarna dan semua huruf menjadi besar, sampai diketuk sekali lagi.")),
     mk.H2F(t("Accents and other characters", "Aksen dan karakter lain"), fig(t("Holding e shows its alternatives.", "Menahan huruf e menampilkan pilihannya."), "long-press", top=KEYS, width=0.55)),
     mk.P(t("Many keys have more characters. Hold the key until they appear, slide to the one you want, and lift the finger. Lifting without sliding types the first one. Hold the full stop for other punctuation.",
            "Banyak tombol punya karakter lain. Tahan tombol sampai pilihannya muncul, geser ke yang diinginkan, lalu angkat jari. Kalau jari diangkat tanpa digeser, yang diketik pilihan pertama. Tahan tombol titik untuk tanda baca lain.")),
@@ -185,11 +192,6 @@ story += [
               [K("=\\<"), t("more symbols, such as currencies and mathematics", "simbol lain, seperti mata uang dan matematika")],
               [K("1234"), t("the number pad", "papan angka")],
               [K("ABC"), t("the letters again", "kembali ke huruf")]], [20, 80]),
-    mk.H2(t("The space bar", "Tombol spasi")),
-    *mk.bullets([
-        t("<b>Move the cursor:</b> slide left or right along the space bar. No space is typed.", "<b>Menggeser kursor:</b> geser jari ke kiri atau kanan di tombol spasi. Spasi tidak ikut terketik."),
-        t("<b>Change the keyboard:</b> hold the space bar and choose from Android's list.", "<b>Mengganti keyboard:</b> tahan tombol spasi lalu pilih dari daftar Android."),
-    ]),
     mk.H2F(t("Fields with keys of their own", "Kolom dengan tombol khusus"), fig(t("A number field, and an e-mail field.", "Kolom angka, dan kolom e-mail."), "number", "email", top=KEYS)),
     mk.P(t(f"The keyboard follows the field. Number, phone and date fields get large digits. E-mail fields have {K('@')} in place of the comma, and web addresses have {K('/')} there.",
            f"Keyboard mengikuti kolomnya. Kolom angka, telepon, dan tanggal mendapat angka besar. Kolom e-mail punya {K('@')} sebagai ganti koma, dan kolom alamat web punya {K('/')}.")),
@@ -226,7 +228,7 @@ story += [
 # ---- 5 ---------------------------------------------------------------------------------
 story += mk.chapter("5", t("Size, Look and Feel", "Ukuran, Tampilan, dan Rasa"),
                     t("Make the keyboard fit your hand and your eyes.", "Sesuaikan keyboard dengan tangan dan matamu."),
-                    U("settings"))
+                    L["settings"])
 story += [
     mk.H2F(t("The settings screen", "Layar pengaturan"), fig(t("The settings, from top to bottom.", "Pengaturan, dari atas sampai bawah."), "settings-1", "settings-2", "settings-3")),
     mk.table([[t("Setting", "Pengaturan"), t("Default", "Bawaan"), t("Meaning", "Arti")],
@@ -261,7 +263,7 @@ story += mk.chapter("6", "Plugin" if lang == "id" else "Plugins",
 story += [
     mk.H2F(t("Installing a plugin", "Memasang plugin"), fig(t("The plugin list, without and with plugins.", "Daftar plugin, tanpa dan dengan plugin terpasang."), "plugins-missing", "plugins-on")),
     *mk.steps([
-        t(f"In {U('settings')}, tap {U('plugins')}. Tap a plugin that is not installed to open the downloads page.", f"Di {U('settings')}, ketuk {U('plugins')}. Ketuk plugin yang belum terpasang untuk membuka halaman unduhan."),
+        t(f"In {U('settings')}, tap {U('plugins')}. Under the plugin you want, tap {U('plugin_get')}.", f"Di {U('settings')}, ketuk {U('plugins')}. Di bawah plugin yang kamu mau, ketuk {U('plugin_get')}."),
         t("Download the file of the plugin and open it to install it.", "Unduh file pluginnya, lalu buka untuk memasangnya."),
         t("Open the keyboard again. The new key is there.", "Buka keyboard lagi. Tombol barunya sudah ada."),
     ]),
@@ -269,13 +271,13 @@ story += [
               [U("plugin_emoji"), C("PortableKeyboard-Emoji.apk"), t("an emoji key", "tombol emoji")],
               [U("plugin_clipboard"), C("PortableKeyboard-Clipboard.apk"), t("a clipboard sign on the bar", "tanda clipboard di baris saran")],
               [U("plugin_spanish"), C("PortableKeyboard-Spanish.apk"), t("a globe key", "tombol bola dunia")]], [20, 48, 32]),
-    mk.P(t(f"A plugin has no icon among the apps. Tap an installed one in the list to turn it off or to remove it.", "Plugin tidak punya ikon di daftar aplikasi. Ketuk plugin yang terpasang di daftar ini untuk menonaktifkan atau menghapusnya.")),
+    mk.P(t(f"A plugin has no icon among the apps. The list has {U('plugin_turn_off')} and {U('plugin_remove')} for every installed one.", f"Plugin tidak punya ikon di daftar aplikasi. Di daftar plugin, setiap plugin yang terpasang punya tombol {U('plugin_turn_off')} dan {U('plugin_remove')}.")),
     mk.H2F("Emoji", fig(t("The emoji panel, and skin tones.", "Panel emoji, dan pilihan warna kulit."), "emoji", "emoji-tones", top=KEYS)),
     mk.P(t("Tap the emoji key beside the space bar. The signs at the top are the categories; the first holds the emoji you used last. Hold an emoji of a person to choose a skin tone.",
            "Ketuk tombol emoji di samping spasi. Tanda di bagian atas adalah kategorinya; yang pertama berisi emoji yang terakhir dipakai. Tahan emoji orang untuk memilih warna kulit.")),
     mk.H2F("Clipboard", fig(t("Copied texts, one of them pinned.", "Teks yang disalin, salah satunya disematkan."), "clipboard", top=KEYS, width=0.55)),
-    mk.P(t(f"Tap the clipboard sign at the left of the bar, which is there while no word is being typed. Tap a text to type it. A copied text is kept for one hour. {U('pin', CLIP)} keeps it until you delete it.",
-           f"Ketuk tanda clipboard di sisi kiri baris saran, yang muncul saat tidak ada kata yang sedang diketik. Ketuk sebuah teks untuk mengetiknya. Teks yang disalin disimpan selama satu jam. {U('pin', CLIP)} menyimpannya sampai kamu menghapusnya.")),
+    mk.P(t(f"Tap the clipboard sign at the left of the bar, which is there while no word is being typed. Tap a text to type it. A copied text is kept for one hour. The pin beside a text keeps it until you delete it with the ×.",
+           f"Ketuk tanda clipboard di sisi kiri baris saran, yang muncul saat tidak ada kata yang sedang diketik. Ketuk sebuah teks untuk mengetiknya. Teks yang disalin disimpan selama satu jam. Tanda pin di samping teks menyimpannya sampai kamu menghapusnya dengan ×.")),
     *mk.bullets([
         t(f"{U('pause', CLIP)} stops keeping new texts, until {U('resume', CLIP)}.", f"{U('pause', CLIP)} berhenti menyimpan teks baru, sampai {U('resume', CLIP)}."),
         t(f"{U('clear', CLIP)} deletes all texts that are not pinned.", f"{U('clear', CLIP)} menghapus semua teks yang tidak disematkan."),
@@ -298,7 +300,7 @@ story += [
     mk.H2(t("What is kept on the phone", "Yang disimpan di HP")),
     mk.table([[t("What", "Apa"), t("How long", "Berapa lama"), t("How to delete it", "Cara menghapus")],
               [t("Learned words", "Kata yang dipelajari"), t("until deleted", "sampai dihapus"), U("clear_learned")],
-              [t("Copied texts (Clipboard plugin)", "Teks yang disalin (plugin Clipboard)"), t("one hour, pinned ones until deleted", "satu jam, yang disematkan sampai dihapus"), t(f"{U('clear', CLIP)} or {U('delete', CLIP)} in the panel", f"{U('clear', CLIP)} atau {U('delete', CLIP)} di panel")],
+              [t("Copied texts (Clipboard plugin)", "Teks yang disalin (plugin Clipboard)"), t("one hour, pinned ones until deleted", "satu jam, yang disematkan sampai dihapus"), t(f"{U('clear', CLIP)}, or the × beside a text", f"{U('clear', CLIP)}, atau × di samping teks")],
               [t("Emoji used last (Emoji plugin)", "Emoji yang terakhir dipakai (plugin Emoji)"), t("the last 48", "48 terakhir"), t("remove the plugin", "hapus pluginnya")],
               [t("Settings", "Pengaturan"), t("until the app is removed", "sampai aplikasi dihapus"), t("remove the app", "hapus aplikasinya")]], [34, 32, 34]),
     mk.P(t("All of this lies in storage that other apps cannot read, and is left out of backups. If the hour of a copied text ends while the keyboard is not running, the text is deleted the next time the keyboard opens. What a removed plugin kept is deleted some minutes later, when the keyboard is next used.",
@@ -312,6 +314,10 @@ story += [
 story += mk.chapter("8", t("Troubleshooting", "Mengatasi Masalah"),
                     t("Messages and symptoms, and what to do about them.", "Pesan dan gejala, serta cara mengatasinya."), t("Reference", "Rujukan"))
 story += [
+    mk.H2(t("Reporting a problem", "Melaporkan masalah")),
+    mk.P(t(f"Report it at {C('github.com/muhammadzaini213/Portable-Keyboard/issues')} with the version, which stands at the bottom of the settings, and the version of Android. Leave out anything private.",
+           f"Laporkan di {C('github.com/muhammadzaini213/Portable-Keyboard/issues')} beserta versinya, yang tertulis di bagian bawah pengaturan, dan versi Android. Jangan sertakan hal pribadi.")),
+    mk.H2(t("Messages and symptoms", "Pesan dan gejala")),
     mk.table([[t("Message or symptom", "Pesan atau gejala"), t("Meaning", "Arti"), t("What to do", "Yang dilakukan")],
               [t("Another keyboard appears", "Yang muncul keyboard lain"), t("Portable Keyboard is on, but not chosen.", "Portable Keyboard aktif, tetapi belum dipilih."), t(f"Open the app and tap {U('setup_choose_button')}.", f"Buka aplikasi lalu ketuk {U('setup_choose_button')}.")],
               [Q("setup_no_settings"), t("The phone hides Android's list.", "HP menyembunyikan daftar Android."), t("Turn the keyboard on in the phone's settings.", "Aktifkan keyboard lewat setelan HP.")],
@@ -319,13 +325,10 @@ story += [
               [t("No suggestions", "Saran kata tidak muncul"), t("The field asks for none, or they are off.", "Kolomnya tidak meminta saran, atau sarannya dimatikan."), t(f"Look at {U('suggestions')} in the settings.", f"Periksa {U('suggestions')} di pengaturan.")],
               [t("A word is always corrected", "Sebuah kata selalu dikoreksi"), t("The keyboard does not know it.", "Keyboard belum mengenalnya."), t("Press Backspace right after the correction. The word is learned.", "Tekan tombol hapus tepat setelah dikoreksi. Katanya akan dipelajari.")],
               [t("No vibration", "Tidak ada getaran"), t("It is off in the phone's settings.", "Getaran dimatikan di setelan HP."), t("Turn on vibration for touch in the phone's settings.", "Nyalakan getaran sentuhan di setelan HP.")],
-              [Q("plugin_failed"), t("A plugin crashed.", "Sebuah plugin mengalami crash."), t(f"In {U('plugins')}, tap it and choose {U('plugin_try_again')}, or install a newer version.", f"Di {U('plugins')}, ketuk pluginnya lalu pilih {U('plugin_try_again')}, atau pasang versi yang lebih baru.")],
+              [Q("plugin_failed"), t("A plugin crashed.", "Sebuah plugin mengalami crash."), t(f"In {U('plugins')}, tap {U('plugin_try_again')}, or install a newer version.", f"Di {U('plugins')}, ketuk {U('plugin_try_again')}, atau pasang versi yang lebih baru.")],
               [Q("plugin_old"), t("The plugin is too old.", "Pluginnya terlalu lama."), t("Download it again.", "Unduh ulang pluginnya.")],
               [Q("plugin_keyboard_old"), t("The keyboard is too old.", "Keyboardnya terlalu lama."), t("Update the keyboard.", "Perbarui keyboardnya.")],
               [Q("plugin_other_key"), t("The file comes from somebody else.", "File itu berasal dari pihak lain."), t("Remove it, and download plugins only from this project.", "Hapus, dan unduh plugin hanya dari proyek ini.")]], [34, 30, 36]),
-    mk.H2(t("Reporting a problem", "Melaporkan masalah")),
-    mk.P(t(f"Report it at {C('github.com/muhammadzaini213/Portable-Keyboard/issues')} with the version, which stands at the bottom of the settings, and the version of Android. Leave out anything private.",
-           f"Laporkan di {C('github.com/muhammadzaini213/Portable-Keyboard/issues')} beserta versinya, yang tertulis di bagian bawah pengaturan, dan versi Android. Jangan sertakan hal pribadi.")),
 ]
 
 mk.build(story)
