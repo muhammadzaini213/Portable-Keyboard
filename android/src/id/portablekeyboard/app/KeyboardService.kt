@@ -209,18 +209,23 @@ class KeyboardService : InputMethodService() {
             main.postDelayed(readWord, wait)
             return
         }
-        val input = currentInputConnection ?: return
-        val before = input.getTextBeforeCursor(Suggester.MAX_TYPED + 2, 0) ?: return
-        val now = if (input.getSelectedText(0).isNullOrEmpty()) {
-            Typing.wordAt(before, input.getTextAfterCursor(1, 0) ?: "")
-        } else ""
+        val now = wordInText() ?: return
         if (now != word) setWord(now)
+    }
+
+    /** The word that ends at the cursor in the app's text, or null when the app does not say. */
+    private fun wordInText(): String? {
+        val input = currentInputConnection ?: return null
+        val before = input.getTextBeforeCursor(Suggester.MAX_TYPED + 2, 0) ?: return null
+        if (!input.getSelectedText(0).isNullOrEmpty()) return ""
+        return Typing.wordAt(before, input.getTextAfterCursor(1, 0) ?: "")
     }
 
     /** [end] ends the word: corrects it if that is called for, and learns it if not. */
     private fun finishWord(end: String) {
         val input = currentInputConnection ?: return
-        val typed = word
+        // From the app itself: it may have restarted the field in the middle of the word.
+        val typed = if (suggests) wordInText() ?: "" else ""
         val addedSpace = spaceAdded
         forgetWord()
         if (addedSpace && end != " " && input.getTextBeforeCursor(1, 0)?.toString() == " ") {
@@ -232,8 +237,7 @@ class KeyboardService : InputMethodService() {
             return
         }
         val fix = if (corrects && typed.isNotEmpty() && typed.lowercase() !in rejected) correctionFor(typed) else null
-        // Only when the app's text really ends with the word: it may have changed meanwhile.
-        if (fix != null && standsAt(typed)) {
+        if (fix != null) {
             replace(typed.length, fix + end)
             undo = Correction(typed, fix, end)
             return
@@ -245,14 +249,6 @@ class KeyboardService : InputMethodService() {
     private fun correctionFor(typed: String): String? {
         val shown = view?.suggestions
         return (if (shown?.typed == typed) shown else words.now(typed)).correction
-    }
-
-    /** True when the cursor is at the end of exactly this word in the app's text. */
-    private fun standsAt(word: String): Boolean {
-        val input = currentInputConnection ?: return false
-        val before = input.getTextBeforeCursor(word.length + 1, 0) ?: return false
-        return input.getSelectedText(0).isNullOrEmpty() &&
-            Typing.wordAt(before, input.getTextAfterCursor(1, 0) ?: "") == word
     }
 
     private fun endsWith(text: String): Boolean {
@@ -290,7 +286,7 @@ class KeyboardService : InputMethodService() {
     private fun onSuggestion(index: Int) {
         val result = view?.suggestions ?: return
         val chosen = result.shown.getOrNull(index)?.takeIf { it.isNotEmpty() } ?: return
-        if (result.typed != word || !standsAt(word)) {
+        if (result.typed != word || wordInText() != word) {
             readWord()
             return
         }
