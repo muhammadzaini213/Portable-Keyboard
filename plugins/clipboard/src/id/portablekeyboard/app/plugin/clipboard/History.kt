@@ -32,11 +32,18 @@ class History(saved: String = "") {
         }
     }
 
-    /** One line each. */
-    fun text() = buildString {
+    /** What stays: one line each, without any text that is not pinned. */
+    fun lasting() = buildString {
         if (paused) append("paused\n")
         append("seen\t").append(seenText).append('\t').append(seenTime).append('\n')
-        for (clip in all) {
+        append(lines(pinned = true))
+    }
+
+    /** What is gone in an hour. "" when there is nothing. */
+    fun hourly() = lines(pinned = false)
+
+    private fun lines(pinned: Boolean) = buildString {
+        for (clip in all) if (clip.pinned == pinned) {
             append(if (clip.pinned) "pinned" else "clip").append('\t').append(clip.time).append('\t')
             append(escape(clip.text)).append('\n')
         }

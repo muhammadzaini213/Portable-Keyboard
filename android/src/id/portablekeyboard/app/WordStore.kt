@@ -30,18 +30,12 @@ class WordStore(private val context: Context) {
 
     fun save() {
         if (!loaded || !unlocked) return
-        try {
-            val next = File(file.path + ".new")
-            next.writeText(learned.text())
-            next.renameTo(file)
-        } catch (e: IOException) {
-            // A full disk: the words stay in memory.
-        }
+        Kept.write(file, learned.text()) // on a full disk the words stay in memory
     }
 
     fun clear() {
         learned.clear()
-        if (unlocked) file.delete()
+        if (unlocked) Kept.delete(file)
     }
 
     companion object {

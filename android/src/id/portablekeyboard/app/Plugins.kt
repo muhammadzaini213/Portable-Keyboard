@@ -102,6 +102,7 @@ class Plugins(private val context: Context) {
         fun tidy(context: Context, now: Long = System.currentTimeMillis()) {
             val prefs = Prefs(context)
             for (left in folder(context).listFiles().orEmpty()) {
+                Kept.expire(File(left, Api.HOUR_FOLDER), now)
                 val name = Api.PACKAGE_PREFIX + left.name
                 try {
                     context.packageManager.getPackageInfo(name, 0)

@@ -34,6 +34,12 @@ object Api {
     /** Only assets: layout.txt and words.dict. No code of it is ever loaded. */
     const val KIND_LANGUAGE = "language"
 
+    /**
+     * A folder in PanelHost.storage() for what must not stay. The keyboard deletes each file an hour
+     * after it was last written, also when the plugin is off. Keyboards before 0.9.0 do not.
+     */
+    const val HOUR_FOLDER = "hour"
+
     // For PanelHost.color.
     const val COLOR_BACKGROUND = 0
     const val COLOR_KEY = 1

@@ -195,11 +195,12 @@ class KeyboardService : InputMethodService() {
         }
     }
 
+    private val isLocked get() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+
     /** The bar is there for suggestions, and for the clipboard sign. */
     private fun showBar(info: EditorInfo) {
         val view = view ?: return
-        val locked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
-        view.showClipboard = plugins.clipboard && !Fields.isPassword(info.inputType) && !locked
+        view.showClipboard = plugins.clipboard && !Fields.isPassword(info.inputType) && !isLocked
         view.showBar = suggests || view.showClipboard
     }
 
@@ -279,7 +280,8 @@ class KeyboardService : InputMethodService() {
     private fun startWords(info: EditorInfo) {
         suggests = prefs.suggestions && Fields.wantsSuggestions(info.inputType)
         corrects = suggests && prefs.correction && Fields.wantsCorrection(info.inputType)
-        learns = suggests && prefs.learning &&
+        words.locked = isLocked
+        learns = suggests && prefs.learning && !words.locked &&
             info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
         if (cleared != prefs.cleared) {
             cleared = prefs.cleared
@@ -451,6 +453,11 @@ class KeyboardService : InputMethodService() {
         if (learns && typed.isNotEmpty()) words.finished(typed)
     }
 
+    private fun reject(word: String) {
+        if (rejected.size >= MOST_REJECTED) rejected.clear()
+        rejected.add(word.lowercase())
+    }
+
     private fun correctionFor(typed: String): String? {
         val shown = view?.suggestions
         return (if (shown?.typed == typed) shown else words.now(typed)).correction
@@ -477,7 +484,7 @@ class KeyboardService : InputMethodService() {
         lastKey = SystemClock.uptimeMillis()
         if (last != null && endsWith(last.word + last.end)) {
             replace(last.word.length + last.end.length, last.typed)
-            rejected.add(last.typed.lowercase())
+            reject(last.typed)
             if (learns) words.chosen(last.typed)
             setWord(last.typed)
             return
@@ -503,7 +510,7 @@ class KeyboardService : InputMethodService() {
         if (chosen == word) {
             currentInputConnection?.commitText(" ", 1)
             if (learns) words.chosen(chosen)
-            rejected.add(chosen.lowercase())
+            reject(chosen)
         } else {
             replace(word.length, "$chosen ")
         }
@@ -652,5 +659,6 @@ class KeyboardService : InputMethodService() {
     private companion object {
         /** How long after a key press the app's text is taken as settled. */
         const val SETTLED_MS = 120L
+        const val MOST_REJECTED = 200
     }
 }

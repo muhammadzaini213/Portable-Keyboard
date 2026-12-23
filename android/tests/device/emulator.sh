@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # CI only: installs and starts an emulator without a window, and waits until it is ready.
 #
-# Usage: ./emulator.sh API_LEVEL
+# Usage: ./emulator.sh API_LEVEL [slow]   (slow: as little memory and as few processors as that Android runs with)
 set -euo pipefail
 api="$1"
+machine="-memory 2048"
+if [[ "${2:-}" == slow ]]; then
+    machine="-memory 2048 -cores 2"
+    [[ "$api" -ge 26 ]] || machine="-memory 1024 -cores 1"
+fi
 image="system-images;android-$api;default;x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -18,7 +23,7 @@ sudo udevadm trigger --name-match=kvm
 "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null < <(yes 2>/dev/null)
 echo no | "$tools/avdmanager" create avd -n test -k "$image" -d pixel --force
 nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-    -no-metrics -gpu swiftshader_indirect -memory 2048 > emulator.log 2>&1 &
+    -no-metrics -gpu swiftshader_indirect $machine > emulator.log 2>&1 &
 emulator=$!
 
 for _ in $(seq 120); do
