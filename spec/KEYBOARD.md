@@ -14,6 +14,8 @@ q w e r t y u i o p
 ?123  ,  space  .  ⏎
 ```
 
+With the [Emoji plugin](PLUGINS.md#emoji-plugin), its key stands between the comma and the space bar.
+
 Symbols (`?123`; `ABC` goes back):
 
 ```

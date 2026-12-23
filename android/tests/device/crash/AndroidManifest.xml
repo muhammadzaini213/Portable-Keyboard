@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stands in for the Emoji plugin in the tests, and crashes when its panel is touched. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="id.portablekeyboard.app.plugin.emoji">
+
+    <application
+        android:label="@string/label"
+        android:allowBackup="false">
+
+        <!-- Only marks this package. There is no such class, and the permission lets no app but Android's own start it. -->
+        <service
+            android:name=".Marker"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="id.portablekeyboard.action.PLUGIN" />
+            </intent-filter>
+            <meta-data android:name="id.portablekeyboard.plugin.api" android:value="1" />
+            <meta-data android:name="id.portablekeyboard.plugin.kind" android:value="panel" />
+            <meta-data
+                android:name="id.portablekeyboard.plugin.entry"
+                android:value="id.portablekeyboard.app.plugin.emoji.CrashFactory" />
+        </service>
+    </application>
+</manifest>

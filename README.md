@@ -11,7 +11,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2d2d2d?style=for-the-badge&logo=kotlin&logoColor=fed001)](#installation)
 [![License](https://img.shields.io/badge/License-GPL--3.0-fed001?style=for-the-badge&logo=gnu&logoColor=1a1a00)](LICENSE)
 
-> Early version: typing, suggestions and correction work. Plugins are on the [roadmap](spec/ROADMAP.md).
+> Early version: typing, suggestions and emoji work. More plugins are on the [roadmap](spec/ROADMAP.md).
 
 ## Preview
 
@@ -46,11 +46,13 @@
 
 **Old phones too:** Android 5.0 and newer.
 
-**Extras are plugins (planned):** emoji, clipboard history and more languages come as separate APKs — install only what gets used.
+**Extras are plugins:** install only what gets used. Emoji is a separate APK of about 50 KB; clipboard history and more languages follow. A plugin that crashes is switched off, and the keyboard goes on.
 
 ## Download
 
 Get `PortableKeyboard.apk` from [GitHub Releases](https://github.com/muhammadzaini213/Portable-Keyboard/releases/latest) or the [project site](https://muhammadzaini213.github.io/Portable-Keyboard/#download). Android 5.0 or newer.
+
+For emoji, install `PortableKeyboard-Emoji.apk` from the same page. It has no icon of its own: the emoji key appears next to the space bar the next time the keyboard opens.
 
 1. Install the APK and open **Portable Keyboard**.
 2. **Turn it on** in Android's keyboard list.
@@ -78,6 +80,7 @@ cd android
 ./build.sh                   # 2. build/PortableKeyboard-debug.apk
 ./build.sh install           # 3. adb install on the connected phone
 ./build.sh run               # 4. install and open the setup screen
+../plugins/build-plugin.sh ../plugins/emoji   # 5. the Emoji plugin
 ```
 
 Needs the Android SDK with `build-tools;34.0.0` and `platforms;android-34` in `ANDROID_HOME` (default `~/SDKs/android`).
@@ -102,6 +105,7 @@ Portable-Keyboard/
 │   ├── AndroidManifest.xml          # id.portablekeyboard.app, no permissions
 │   ├── build.sh                     # Gradle-free build: aapt2 → kotlinc → R8 → apksigner
 │   ├── res/                         # EN (values) + ID (values-in), colours, input method
+│   ├── plugin-api/                  # what the keyboard and its plugins agree on
 │   ├── src/id/portablekeyboard/app/
 │   │   ├── KeyboardService.kt       # the input method: types into the app
 │   │   ├── KeyboardView.kt          # draws the keys, turns touches into key presses
@@ -113,6 +117,9 @@ Portable-Keyboard/
 │   │   ├── WordStore.kt             # their private file
 │   │   ├── Words.kt                 # runs the search on its own thread
 │   │   ├── Typing.kt                # what counts as a word
+│   │   ├── Plugins.kt               # finds and checks plugins
+│   │   ├── PluginLoader.kt          # runs them, and switches off one that crashes
+│   │   ├── PluginsActivity.kt       # the list in Settings
 │   │   ├── Shift.kt                 # once, locked, off, automatic capitals
 │   │   ├── Feedback.kt              # vibration and sound
 │   │   ├── Prefs.kt                 # settings
@@ -124,11 +131,15 @@ Portable-Keyboard/
 │       └── device/                  # types with the real keyboard in an emulator (CI)
 ├── dictionaries/                    # Indonesian and English word lists, sources and licences
 ├── docs/                            # GitHub Pages site
+├── plugins/
+│   ├── build-plugin.sh              # builds one plugin APK
+│   └── emoji/                       # the Emoji plugin
 ├── spec/                            # roadmap, keyboard, suggestions, plugins
 ├── scripts/
 │   ├── version.py                   # bump / check the version
 │   ├── wordlist.py                  # makes the word lists from their sources
-│   └── dictionary.py                # word list → the file the keyboard reads
+│   ├── dictionary.py                # word list → the file the keyboard reads
+│   └── emoji.py                     # Unicode's list → the plugin's emoji
 ├── VERSION                          # MAJOR.MINOR.PATCH+BUILD_COUNT
 └── mise.toml                        # Java, Kotlin
 ```
@@ -137,7 +148,7 @@ Portable-Keyboard/
 
 Copyright (C) 2026 Muhammad Zaini
 
-GPL-3.0-or-later — see [LICENSE](LICENSE). The word lists are CC BY-SA 4.0 — see [dictionaries/](dictionaries/README.md).
+GPL-3.0-or-later — see [LICENSE](LICENSE). The word lists are CC BY-SA 4.0 — see [dictionaries/](dictionaries/README.md). The emoji list is under the Unicode License — see [plugins/emoji/NOTICE.md](plugins/emoji/NOTICE.md).
 
 ## Privacy
 

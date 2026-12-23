@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label">Portable Keyboard: Emoji</string>
+    <string name="recent">Terakhir dipakai</string>
+    <string name="smileys">Senyuman</string>
+    <string name="people">Orang</string>
+    <string name="nature">Hewan dan alam</string>
+    <string name="food">Makanan dan minuman</string>
+    <string name="travel">Perjalanan dan tempat</string>
+    <string name="activities">Aktivitas</string>
+    <string name="objects">Benda</string>
+    <string name="symbols">Simbol</string>
+    <string name="flags">Bendera</string>
+</resources>

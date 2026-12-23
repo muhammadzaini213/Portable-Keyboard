@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Types with the keyboard on the one connected emulator and saves screenshots.
 #
-# Usage: ./run.sh KEYBOARD.apk TEST.apk OUTPUT_DIR
+# Usage: ./run.sh KEYBOARD.apk TEST_DIR OUTPUT_DIR   (TEST_DIR: see build.sh)
 #
 # Emulators only: it changes the current keyboard.
 set -euo pipefail
@@ -12,7 +12,7 @@ out="$3"
 mkdir -p "$out"
 
 $adb install -r "$1"
-$adb install -r "$2"
+$adb install -r "$2/test.apk"
 # Emulators have a hardware keyboard; show ours anyway.
 $adb shell settings put secure show_ime_with_hard_keyboard 1
 
@@ -70,7 +70,39 @@ $adb exec-out screencap -p > "$out/setup-in.png"
 echo "ok    settings and language"
 
 $adb logcat -c || true
-$adb shell am instrument -w "$TEST/.TypingTest" | tr -d '\r' | tee "$3/result.txt"
+run_suite() { $adb shell am instrument -w -e suite "$1" "$TEST/.TypingTest" | tr -d '\r' | tee "$out/result-$1$2.txt"; }
+run_suite typing ""
+
+# Plugins: one with another key, one that crashes, and the real one. All have the same package name.
+EMOJI=id.portablekeyboard.app.plugin.emoji
+plugins_screen() { # what the Plugins screen says; the app speaks Indonesian since the check above
+    $adb shell am start -W -n id.portablekeyboard.app/.SettingsActivity > /dev/null
+    sleep 1
+    dump
+    grep -q 'text="Plugin"' "$screen" || $adb shell input swipe 200 900 200 300 300
+    tap "Plugin"
+    see "$1"
+    $adb exec-out screencap -p > "$out/plugins-$2.png"
+    echo "ok    plugins screen: $2"
+    $adb shell input keyevent 4
+    $adb shell input keyevent 4
+    sleep 1
+}
+plugins_screen "Belum terpasang" missing
+$adb install "$2/foreign.apk"
+run_suite no-emoji -foreign
+plugins_screen "kunci tanda tangannya berbeda" foreign
+$adb uninstall "$EMOJI"
+$adb install "$2/crash.apk"
+run_suite crash ""
+plugins_screen "Dimatikan karena mengalami crash" crashed
+$adb uninstall "$EMOJI"
+$adb install "$2/emoji.apk"
+run_suite emoji ""
+plugins_screen "Aktif, versi" on
+$adb uninstall "$EMOJI"
+run_suite no-emoji -removed
+
 $adb logcat -d > "$3/logcat.txt" || true
 for name in $($adb shell run-as "$TEST" ls files | tr -d '\r' | grep '\.png$'); do
     $adb exec-out run-as "$TEST" cat "files/$name" > "$3/$name"
@@ -95,4 +127,7 @@ if [[ "$($adb shell getprop ro.debuggable | tr -d '\r')" == 1 ]] && $adb root > 
 else
     echo "skip  learned words on disk: this emulator has no root"
 fi
-grep -q "result=PASSED" "$3/result.txt"
+for result in "$out"/result-*.txt; do
+    grep -q "result=PASSED" "$result" || { echo "FAIL  $(basename "$result")"; failed=1; }
+done
+[[ -z "${failed:-}" ]]

@@ -6,6 +6,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.InputType.*
@@ -26,9 +27,14 @@ import java.io.File
 private const val OVERHANG_DP = 56
 private const val BAR_DP = 42
 
+private const val GRIN = "\uD83D\uDE00"
+private const val GRIN_EYES = "\uD83D\uDE03"
+private const val HAND = "\uD83D\uDC4B"
+
 /** Types with real touches on the real keyboard, and reads what arrives in an app. */
 class TypingTest : Instrumentation() {
     private lateinit var activity: FieldActivity
+    private var suite = ""
     private val board = Rect()
     private var page = Layouts.letters
     private var failed = 0
@@ -36,6 +42,7 @@ class TypingTest : Instrumentation() {
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        suite = arguments?.getString("suite") ?: "typing"
         start()
     }
 
@@ -44,6 +51,118 @@ class TypingTest : Instrumentation() {
         uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
+        when (suite) {
+            "typing" -> typing()
+            "no-emoji" -> noEmoji()
+            "crash" -> crash()
+            "emoji" -> emoji()
+            else -> throw IllegalArgumentException(suite)
+        }
+        finish(if (failed == 0) Activity.RESULT_OK else 1, Bundle().apply {
+            putString("summary", "${ran - failed} of $ran passed")
+            putString("result", if (failed == 0) "PASSED" else "FAILED")
+        })
+    }
+
+    // --- Plugins: run.sh installs a different one before each of these ----------
+
+    /** No usable plugin: where its key would be, there is the space bar. */
+    private fun noEmoji() = test("no emoji key") {
+        type("a"); tapEmoji(); type("b"); expect("a b")
+        screenshot("no-emoji")
+    }
+
+    private fun crash() {
+        test("a crashing plugin ends the keyboard") {
+            page = Layouts.lettersWithEmoji
+            waitForPlugin(); type("a"); tapEmoji(); page = Layouts.panel
+            SystemClock.sleep(500)
+            // Its error is thrown under this tap. Android then starts the keyboard again.
+            touch(board.exactCenterX(), board.top + board.height() / 3f)
+            SystemClock.sleep(3000)
+            closeErrorDialog()
+        }
+        test("the keyboard is back without it") {
+            type("a"); tapEmoji(); type("b"); expect("a b")
+        }
+    }
+
+    private fun emoji() {
+        val density = targetContext.resources.displayMetrics.density
+        val columns = Math.max(6, targetContext.resources.displayMetrics.widthPixels / (44 * density).toInt())
+        val top = { board.top - BAR_DP * density }
+        // The panel: 40 dp of tabs, then cells of 44 dp.
+        fun cell(index: Int, ms: Long = 20) = touch(board.left + (index + 0.5f) * board.width() / columns, top() + 62 * density, ms)
+        fun tab(index: Int) = touch(board.left + (index + 0.5f) * board.width() / 10, top() + 20 * density)
+        fun open() { tapEmoji(); page = Layouts.panel; SystemClock.sleep(700) }
+        fun letters() { tap(key(KeyType.LETTERS)); page = Layouts.lettersWithEmoji; SystemClock.sleep(200) }
+
+        test("emoji", TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE) {
+            page = Layouts.lettersWithEmoji
+            waitForPlugin(); screenshot("emoji-key")
+            type("a"); open()
+            SystemClock.sleep(3000) // the first time it checks every emoji
+            screenshot("emoji")
+            cell(0); expect("a$GRIN"); cell(1); expect("a$GRIN$GRIN_EYES")
+            tap(key(KeyType.BACKSPACE)); expect("a$GRIN")
+            tap(key(KeyType.SPACE)); expect("a$GRIN ")
+            letters(); type("b"); expect("a$GRIN b")
+            // The one used last comes first now.
+            open(); screenshot("emoji-recent"); cell(0); expect("a$GRIN b$GRIN_EYES")
+        }
+        test("emoji categories and skin tones") {
+            page = Layouts.lettersWithEmoji
+            waitForPlugin(); open(); tab(2); SystemClock.sleep(500)
+            cell(0, ms = 900); SystemClock.sleep(300); screenshot("emoji-tones")
+            if (Build.VERSION.SDK_INT >= 24) {
+                // The second place in the row of tones that covers the tabs.
+                touch(board.left + 1.5f * board.width() / 6, top() + 20 * density)
+                expect("$HAND\uD83C\uDFFB")
+            }
+            tab(9); SystemClock.sleep(500); screenshot("emoji-flags")
+        }
+        test("emoji in a private field are not remembered", TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
+            page = Layouts.lettersWithEmoji
+            waitForPlugin(); open(); tab(4); SystemClock.sleep(500)
+            cell(0); until("an emoji") { text().isNotEmpty() }
+        }
+        test("no emoji key for a password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD) {
+            SystemClock.sleep(500); type("a"); tapEmoji(); type("b"); expect("a b")
+        }
+    }
+
+    /** The keyboard looks for plugins right after it opens. */
+    private fun waitForPlugin() = SystemClock.sleep(1000)
+
+    /** The place of the emoji key, also when it is not there. */
+    private fun tapEmoji() {
+        val key = Layouts.lettersWithEmoji.find(KeyType.EMOJI)!!
+        touch(board.left + (key.x + key.width / 2) / KeyboardLayout.COLUMNS * board.width(), board.bottom - board.height() / 8f)
+    }
+
+    private fun touch(x: Float, y: Float, ms: Long = 20) {
+        val start = SystemClock.uptimeMillis()
+        val key = page.find(KeyType.SPACE)!!
+        send(start, MotionEvent.ACTION_DOWN, key, dx = x - x(key), dy = y - y(key))
+        SystemClock.sleep(ms)
+        send(start, MotionEvent.ACTION_UP, key, dx = x - x(key), dy = y - y(key))
+        SystemClock.sleep(100)
+    }
+
+    /** "... has stopped" covers the screen on old Androids. */
+    private fun closeErrorDialog() {
+        fun click(node: AccessibilityNodeInfo?): Boolean {
+            if (node == null) return false
+            if (node.isClickable && node.text?.toString()?.lowercase() in listOf("ok", "close app")) {
+                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            return (0 until node.childCount).any { click(node.getChild(it)) }
+        }
+        screenshot("crash")
+        if (uiAutomation.windows.any { click(it.root) } || click(uiAutomation.rootInActiveWindow)) SystemClock.sleep(1000)
+    }
+
+    private fun typing() {
         val sentences = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_CAP_SENTENCES or TYPE_TEXT_FLAG_MULTI_LINE
 
         test("sentences", sentences) {
@@ -191,11 +310,6 @@ class TypingTest : Instrumentation() {
             until("the search action") { activity.action == EditorInfo.IME_ACTION_SEARCH }
             expect("a")
         }
-
-        finish(if (failed == 0) Activity.RESULT_OK else 1, Bundle().apply {
-            putString("summary", "${ran - failed} of $ran passed")
-            putString("result", if (failed == 0) "PASSED" else "FAILED")
-        })
     }
 
     // --- Running ------------------------------------------------------------

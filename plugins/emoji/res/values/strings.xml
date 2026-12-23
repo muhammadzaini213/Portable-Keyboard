@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label">Portable Keyboard: Emoji</string>
+    <string name="recent">Recently used</string>
+    <string name="smileys">Smileys</string>
+    <string name="people">People</string>
+    <string name="nature">Animals and nature</string>
+    <string name="food">Food and drink</string>
+    <string name="travel">Travel and places</string>
+    <string name="activities">Activities</string>
+    <string name="objects">Objects</string>
+    <string name="symbols">Symbols</string>
+    <string name="flags">Flags</string>
+</resources>

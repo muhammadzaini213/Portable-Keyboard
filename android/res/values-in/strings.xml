@@ -35,4 +35,24 @@
     <string name="clear_learned_text">Keyboard akan melupakan semua kata yang dipelajari darimu.</string>
     <string name="clear">Hapus</string>
     <string name="credits">Daftar kata: FrequencyWords oleh Hermit Dave, dari OpenSubtitles (CC BY-SA 4.0, diubah), dan SCOWL, hak cipta 2000-2011 oleh Kevin Atkinson.</string>
+
+    <string name="plugins">Plugin</string>
+    <string name="plugins_text">Tambahan seperti emoji, diunduh terpisah</string>
+    <string name="plugins_intro">Tambahan berupa APK terpisah dari halaman rilis yang sama. Plugin juga tidak punya izin internet, dan hanya dipakai kalau ditandatangani dengan kunci yang sama dengan keyboard ini.</string>
+    <string name="plugin_emoji">Emoji</string>
+    <string name="plugin_emoji_text">Emoji per kategori, dan yang terakhir kamu pakai</string>
+    <string name="plugin_missing">Belum terpasang</string>
+    <string name="plugin_on">Aktif, versi %s</string>
+    <string name="plugin_off">Nonaktif</string>
+    <string name="plugin_crashed">Dimatikan karena mengalami crash. Keyboard tetap aman dipakai.</string>
+    <string name="plugin_old">Dibuat untuk keyboard versi lama. Unduh versi barunya.</string>
+    <string name="plugin_keyboard_old">Dibuat untuk keyboard versi baru. Perbarui Portable Keyboard.</string>
+    <string name="plugin_other_key">Tidak dipakai: kunci tanda tangannya berbeda, jadi bukan dari proyek ini.</string>
+    <string name="plugin_get">Buka halaman unduhan</string>
+    <string name="plugin_turn_on">Aktifkan</string>
+    <string name="plugin_turn_off">Nonaktifkan</string>
+    <string name="plugin_try_again">Coba lagi</string>
+    <string name="plugin_remove">Hapus lewat setelan Android</string>
+    <string name="plugin_no_browser">Browser tidak ditemukan. Alamatnya %s</string>
+    <string name="plugin_failed">Plugin gagal dan sekarang nonaktif. Lihat Pengaturan, Plugin.</string>
 </resources>

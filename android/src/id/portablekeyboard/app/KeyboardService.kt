@@ -9,6 +9,14 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.Toast
+import id.portablekeyboard.plugin.Api
+import id.portablekeyboard.plugin.Panel
+import id.portablekeyboard.plugin.PanelHost
+import java.util.concurrent.Executors
 
 /** The keyboard as Android sees it. It never logs keys or text. */
 class KeyboardService : InputMethodService() {
@@ -44,6 +52,14 @@ class KeyboardService : InputMethodService() {
 
     private var view: KeyboardView? = null
 
+    private val background = Executors.newSingleThreadExecutor()
+    private val loader by lazy { PluginLoader(this) }
+    private var hasEmoji = false
+
+    /** Holds an open plugin panel, above every row but the last. */
+    private var panelFrame: FrameLayout? = null
+    private var panel: Panel? = null
+
     /** Where the ABC key goes back to. */
     private var home = Layouts.letters
 
@@ -51,13 +67,26 @@ class KeyboardService : InputMethodService() {
         super.onCreate()
         // Settings deleted the file itself back then. Only a later clearing concerns this keyboard.
         cleared = prefs.cleared
+        PluginGuard.watch(this)
     }
 
     override fun onCreateInputView(): View {
+        closePanel() // a turned phone asks for new views
         window?.window?.navigationBarColor = getColorCompat(R.color.bg)
-        return KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard, { key ->
+        val view = KeyboardView(this, ::onKey, ::onText, ::moveCursor, ::chooseKeyboard, { key ->
             view?.let { feedback.press(it, key) }
-        }, ::onSuggestion).also { view = it }
+        }, ::onSuggestion)
+        this.view = view
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(getColorCompat(R.color.bg))
+            isClickable = true // no touch falls through to the keys
+            visibility = View.GONE
+        }
+        panelFrame = frame
+        return FrameLayout(this).apply {
+            addView(view, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(frame, FrameLayout.LayoutParams(MATCH_PARENT, 0))
+        }
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -73,11 +102,34 @@ class KeyboardService : InputMethodService() {
             updateShift()
             return
         }
+        closePanel()
         view.releaseAll()
         shift.reset()
-        home = Fields.layout(info.inputType)
+        home = homeOf(info)
         view.layout = home
         updateShift()
+        findPlugins()
+    }
+
+    private fun homeOf(info: EditorInfo): KeyboardLayout {
+        val layout = Fields.layout(info.inputType)
+        return if (hasEmoji && layout === Layouts.letters && !Fields.isPassword(info.inputType)) Layouts.lettersWithEmoji else layout
+    }
+
+    /** Plugins come and go while the keyboard runs. Looked up aside, so opening never waits. */
+    private fun findPlugins() {
+        background.execute {
+            val found = Plugins(this).find(Plugins.EMOJI)?.status == PluginStatus.ON
+            main.post { useEmoji(found) }
+        }
+    }
+
+    private fun useEmoji(on: Boolean) {
+        if (hasEmoji == on) return
+        hasEmoji = on
+        val old = home
+        home = homeOf(currentInputEditorInfo ?: return)
+        if (view?.layout === old) showPage(home)
     }
 
     private fun startWords(info: EditorInfo) {
@@ -101,7 +153,9 @@ class KeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        closePanel()
         main.removeCallbacks(readWord)
+        background.shutdown()
         words.close()
         super.onDestroy()
     }
@@ -109,6 +163,7 @@ class KeyboardService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         main.removeCallbacks(readWord)
         setWord("")
+        closePanel()
         view?.releaseAll()
         super.onFinishInputView(finishingInput)
     }
@@ -166,7 +221,11 @@ class KeyboardService : InputMethodService() {
             KeyType.SYMBOLS -> showPage(Layouts.symbols)
             KeyType.MORE_SYMBOLS -> showPage(Layouts.moreSymbols)
             KeyType.NUMPAD -> showPage(Layouts.numpad)
-            KeyType.LETTERS -> showPage(home)
+            KeyType.LETTERS -> {
+                closePanel()
+                showPage(home)
+            }
+            KeyType.EMOJI -> openPanel(Plugins.EMOJI)
         }
     }
 
@@ -301,6 +360,67 @@ class KeyboardService : InputMethodService() {
         spaceAdded = true
         shift.typed()
         updateShift()
+    }
+
+    // --- Plugin panels ------------------------------------------------------
+
+    private fun openPanel(plugin: String) {
+        val view = view ?: return
+        val frame = panelFrame ?: return
+        closePanel()
+        forgetWord()
+        PluginGuard.open = plugin
+        val opened = loader.open(plugin, Host(plugin)) { panel ->
+            frame.addView(panel.view(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            this.panel = panel
+        }
+        if (!opened) {
+            panel = null
+            closePanel()
+            useEmoji(false)
+            Toast.makeText(this, R.string.plugin_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        showPage(Layouts.panel)
+        frame.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, view.panelHeight).apply { topMargin = view.seeThrough }
+        frame.visibility = View.VISIBLE
+    }
+
+    private fun closePanel() {
+        val old = panel
+        panel = null
+        val plugin = PluginGuard.open
+        if (old != null && plugin != null) loader.close(plugin, old)
+        panelFrame?.removeAllViews()
+        panelFrame?.visibility = View.GONE
+        PluginGuard.open = null
+        if (view?.layout === Layouts.panel) showPage(home)
+    }
+
+    private inner class Host(private val plugin: String) : PanelHost {
+        override fun type(text: String) {
+            if (panel == null) return // closed already
+            currentInputConnection?.commitText(text, 1)
+            forgetWord()
+            view?.let { feedback.press(it, KeyType.TEXT) }
+        }
+
+        override fun isPrivate(): Boolean {
+            val info = currentInputEditorInfo ?: return true
+            return Fields.isPassword(info.inputType) ||
+                info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        }
+
+        override fun storage() = Plugins.storage(this@KeyboardService, plugin)
+
+        override fun color(which: Int) = getColorCompat(when (which) {
+            Api.COLOR_BACKGROUND -> R.color.bg
+            Api.COLOR_KEY -> R.color.panel2
+            Api.COLOR_PRESSED -> R.color.pressed
+            Api.COLOR_MUTED -> R.color.muted
+            Api.COLOR_ACCENT -> R.color.accent
+            else -> R.color.text
+        })
     }
 
     /** Moves the cursor one place per step, to the right when [steps] is positive. */

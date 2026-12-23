@@ -5,6 +5,12 @@ import id.portablekeyboard.app.KeyType
 import id.portablekeyboard.app.KeyboardLayout
 import id.portablekeyboard.app.Layouts
 import id.portablekeyboard.app.Learned
+import id.portablekeyboard.app.PluginGuard
+import id.portablekeyboard.app.PluginStatus
+import id.portablekeyboard.app.Plugins
+import id.portablekeyboard.app.plugin.emoji.EmojiList
+import id.portablekeyboard.app.plugin.emoji.Recent
+import id.portablekeyboard.plugin.Api
 import id.portablekeyboard.app.Shift
 import id.portablekeyboard.app.Suggester
 import id.portablekeyboard.app.Typing
@@ -149,7 +155,49 @@ private fun words() {
         Fields.wantsCorrection(text or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) && !Fields.wantsCorrection(text))
 }
 
+private fun plugins() {
+    fun status(sameKey: Boolean = true, api: Int = Api.VERSION, kind: String = "panel", crashed: Boolean = false, off: Boolean = false) =
+        PluginStatus.of(sameKey, api, kind, crashed, off)
+    check("a good plugin is on", status() == PluginStatus.ON)
+    check("another key is refused, whatever else is true", status(sameKey = false) == PluginStatus.OTHER_KEY &&
+        status(sameKey = false, api = 0, crashed = true, off = true) == PluginStatus.OTHER_KEY)
+    check("another plugin API is not loaded", status(api = Api.VERSION - 1) == PluginStatus.OLD_PLUGIN &&
+        status(api = Api.VERSION + 1) == PluginStatus.OLD_KEYBOARD && status(kind = "new") == PluginStatus.OLD_KEYBOARD)
+    check("a crashed or switched off plugin is off", status(crashed = true) == PluginStatus.CRASHED && status(off = true) == PluginStatus.OFF)
+
+    val emoji = Plugins.EMOJI
+    fun error(vararg classes: String, cause: Throwable? = null) = RuntimeException("x", cause).apply {
+        stackTrace = classes.map { StackTraceElement(it, "f", "F.kt", 1) }.toTypedArray()
+    }
+    val inPlugin = error("$emoji.EmojiPanel", "android.view.View")
+    val inKeyboard = error("id.portablekeyboard.app.KeyboardView", "android.view.View")
+    val inAndroid = error("android.view.View")
+    fun blamed(error: Throwable, open: String?) = PluginGuard.blame(error, listOf(emoji), open)
+    check("a plugin's error is the plugin's", blamed(inPlugin, null) == emoji && blamed(error("android.os.Handler", cause = inPlugin), null) == emoji)
+    check("the keyboard's error is not", blamed(inKeyboard, null) == null && blamed(inKeyboard, emoji) == null)
+    check("Android's error is the open panel's", blamed(inAndroid, emoji) == emoji && blamed(inAndroid, null) == null)
+
+    val panel = Layouts.panel
+    check("covered rows have no keys", (0..3).all { panel.keyAt(0.2f, it.toFloat()).type == KeyType.LETTERS } && !panel.hasLetters)
+    check("the emoji key takes its place from the space bar", Layouts.lettersWithEmoji.hasLetters &&
+        Layouts.lettersWithEmoji.rows.last().map { it.type }.contains(KeyType.EMOJI) &&
+        Layouts.lettersWithEmoji.rows.last().last().right == KeyboardLayout.COLUMNS)
+
+    val file = File("../plugins/emoji/assets/emoji.txt").readLines()
+    val list = EmojiList.read(file.asSequence()) { it }
+    check("every category has emoji", list.categories.size == 9 && list.categories.all { it.emoji.size > 50 })
+    check("no emoji twice", list.categories.flatMap { it.emoji }.let { it.size == it.toSet().size })
+    check("a hand has five skin tones, a face none", list.tones("\uD83D\uDC4B").size == 5 && list.tones("\uD83D\uDE00").isEmpty())
+    val few = EmojiList.read(file.asSequence()) { if (it == "\uD83D\uDE00") it else null }
+    check("emoji the phone cannot draw are hidden", few.categories.flatMap { it.emoji } == listOf("\uD83D\uDE00"))
+    val recent = Recent()
+    for (i in 1..60) recent.use("$i"); recent.use("50")
+    check("recent emoji: newest first, once, and not too many", recent.list.take(3) == listOf("50", "60", "59") &&
+        recent.list.size == 48 && Recent(recent.text()).list == recent.list)
+}
+
 fun main() {
+    plugins()
     suggestions()
     words()
     layouts()
