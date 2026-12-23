@@ -8,7 +8,7 @@ small and people install only what they use.
 | Keyboard (not a plugin) | `id.portablekeyboard.app` | | letters, symbols, suggestions, Indonesian and English |
 | Emoji (`v0.4.0`) | `id.portablekeyboard.app.plugin.emoji` | panel | emoji by category, recently used, skin tones |
 | Clipboard (`v0.5.0`) | `id.portablekeyboard.app.plugin.clipboard` | panel | local clipboard history |
-| Language packs (`v0.5.0`) | `id.portablekeyboard.app.plugin.lang.<code>` | data | dictionary and layout |
+| Spanish (`v0.5.0`), others later | `id.portablekeyboard.app.plugin.lang.<code>` | language | letters and dictionary |
 | Swipe | after `v1.0` | input | swipe typing |
 
 ## Rules
@@ -19,7 +19,7 @@ small and people install only what they use.
 
 ## Kinds
 
-- **Data plugins** (planned) hold only assets. The keyboard reads them; no plugin code runs.
+- **Language plugins** hold only assets. The keyboard reads them; no plugin code runs.
 - **Panel plugins** hold code that makes a view shown in place of the keys.
 
 ## Why panels run inside the keyboard
@@ -32,8 +32,8 @@ from Android 5.0 and adds no delay.
 The cost is that a fault in a plugin is a fault in the keyboard. Therefore:
 
 1. **Signature check before loading.** The signing certificate must be the keyboard's own. The package id must start with `id.portablekeyboard.app.plugin.`.
-2. **API version.** A plugin made for another plugin API is listed as "Needs update" and is not loaded.
-3. **Loaded on first use**, not at start. Without opening a panel, a plugin costs nothing.
+2. **API version.** The keyboard takes a range of versions, now 1 to 2. A plugin outside it is listed as needing an update of itself or of the keyboard, and is not loaded.
+3. **Loaded on first use**, not at start: when its panel opens or, for the Clipboard plugin, when something is copied.
 4. **Crash guard**, in three layers. The plugin is switched off, and Settings → Plugins says why:
    - An error while a panel opens or closes is caught. The keyboard goes on.
    - An error later, while Android draws or touches the panel, ends the keyboard. Before that, the trace shows whose fault it was; Android starts the keyboard again without the plugin.
@@ -53,6 +53,9 @@ The contract is [`android/plugin-api/`](../android/plugin-api/src/id/portablekey
 | `isPrivate()` | true in password fields and fields that ask to remember nothing |
 | `storage()` | a private folder for this plugin, outside backups, deleted after the plugin is removed |
 | `color(which)` | the keyboard's colours |
+
+A panel plugin can also be a `ClipboardListener`: `copied(context, host, text, time)`. The keyboard only
+calls the Clipboard plugin.
 
 A panel cannot read the text in the app through this contract. It does run in the keyboard's
 process, though, which is why only the project's own key is accepted.
@@ -83,6 +86,39 @@ another app takes a permission, and the keyboard has none.
 - Categories follow Unicode 15.1 ([notice](../plugins/emoji/NOTICE.md)). Emoji the phone's font cannot draw are hidden.
 - Long press shows the skin tones. Two people with two different tones are left out.
 - The first tab holds the last 48 used. Fields that ask to remember nothing add none.
+
+## Clipboard plugin
+
+- Its sign is at the left of the bar above the keys, where Gboard has it, while there is no word to suggest. Password fields and the lock screen have none.
+- Tap a text to type it. Every text can be pinned or deleted; "Clear" deletes all that are not pinned.
+- Texts that are not pinned are deleted after one hour, and only the newest 50 are kept. If the keyboard is not running at that time, they are deleted before the history is used again.
+- "Pause" keeps nothing new until "Resume".
+- Never handed to the plugin: text marked as sensitive (Android 7 and later; password managers do this), copies made while a private field is open, pictures and files, and texts over 10,000 characters.
+- The history is a file in the keyboard's private storage, outside backups. It is deleted some minutes after the plugin is removed, when the keyboard is next used.
+- Android lets only the current keyboard read the clipboard. What is copied while the keyboard is not running is taken in when the panel opens, but only the last text. Android 7 and older do not say when that was copied.
+
+## Language plugins
+
+A language plugin has `android:hasCode="false"` and two assets:
+
+| File | Holds |
+|---|---|
+| `layout.txt` | the language's name, three rows of letters, and long presses where they differ from the usual |
+| `words.dict` | the word list ([format](SUGGESTIONS.md)), made from `words-<code>.txt` by the build script |
+
+```
+name Español
+row qwertyuiop
+row asdfghjklñ
+row zxcvbnm
+long o 9óºòôöõø
+```
+
+Rows hold up to 12, 12 and 9 letters.
+
+- With a language plugin on, a globe key next to the space bar goes to the next language, and the space bar shows its name. Holding the space bar still opens Android's list of keyboards.
+- Indonesian and English stay together as one choice. A plugin's language is used alone, with the learned words.
+- When the plugin is removed or switched off, the keyboard goes back to Indonesian and English.
 
 ## Building and releasing
 

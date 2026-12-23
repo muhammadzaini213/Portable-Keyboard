@@ -4,7 +4,7 @@
 - Suggestions combine three sources: words that start with the typed letters, near misses, and learned words.
 - The work runs on a background thread. A result that arrives after the next key press is dropped, so letters never wait.
 - **Correction** replaces the word on Space or punctuation. Backspace right after it brings back what was typed.
-- **Languages:** Indonesian and English are both active, because people mix them.
+- **Languages:** Indonesian and English are both active, because people mix them. A [language plugin](PLUGINS.md#language-plugins) is used alone. A missing accent costs almost nothing there: `tambien` becomes `también`, while `esta` and `está` are both words and stay.
 
 ## How a word is scored
 

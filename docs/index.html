@@ -248,7 +248,7 @@
         <div class="card feature">
           <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg></div>
           <h3>Extras are plugins</h3>
-          <p>Emoji, clipboard history and more languages as separate packages. Install only what you use.</p>
+          <p>Emoji, clipboard history and Spanish as separate packages. Install only what you use.</p>
         </div>
       </div>
     </div>
@@ -296,7 +296,7 @@
             <tr><td>Long press, vibration, cursor on the space bar, settings</td><td>v0.2.0</td><td class="y">Yes</td></tr>
             <tr><td>Suggestions and correction</td><td>v0.3.0</td><td class="y">Yes</td></tr>
             <tr><td>Plugins, emoji</td><td>v0.4.0</td><td class="y">Yes</td></tr>
-            <tr><td>Clipboard history, more languages</td><td>v0.5.0</td><td class="n">Not yet</td></tr>
+            <tr><td>Clipboard history, Spanish</td><td>v0.5.0</td><td class="y">Yes</td></tr>
             <tr><td>Height, one-handed mode, TalkBack, themes</td><td>v0.6.0</td><td class="n">Not yet</td></tr>
           </tbody>
         </table>
@@ -323,7 +323,9 @@
   // Which release files belong to which card, in display order.
   var GROUPS = {
     android: [{ test: /^PortableKeyboard\.apk$/, label: 'Keyboard' },
-              { test: /^PortableKeyboard-Emoji\.apk$/, label: 'Emoji plugin' }]
+              { test: /^PortableKeyboard-Emoji\.apk$/, label: 'Emoji plugin' },
+              { test: /^PortableKeyboard-Clipboard\.apk$/, label: 'Clipboard plugin' },
+              { test: /^PortableKeyboard-Spanish\.apk$/, label: 'Spanish plugin' }]
   };
 
   function ext(name) {
