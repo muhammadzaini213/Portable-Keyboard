@@ -11,7 +11,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2d2d2d?style=for-the-badge&logo=kotlin&logoColor=fed001)](#installation)
 [![License](https://img.shields.io/badge/License-GPL--3.0-fed001?style=for-the-badge&logo=gnu&logoColor=1a1a00)](LICENSE)
 
-> Early version: typing, suggestions and emoji work. More plugins are on the [roadmap](spec/ROADMAP.md).
+> Early version: typing, suggestions and the first plugins work. What comes next is on the [roadmap](spec/ROADMAP.md).
 
 ## Preview
 
@@ -47,13 +47,17 @@
 
 **Old phones too:** Android 5.0 and newer.
 
-**Extras are plugins:** install only what gets used. Emoji is a separate APK of about 50 KB; clipboard history and more languages follow. A plugin that crashes is switched off, and the keyboard goes on.
+**Extras are plugins:** install only what gets used. Emoji, clipboard history and Spanish are separate APKs of 40 to 170 KB. A plugin that crashes is switched off, and the keyboard goes on.
 
 ## Download
 
 Get `PortableKeyboard.apk` from [GitHub Releases](https://github.com/muhammadzaini213/Portable-Keyboard/releases/latest) or the [project site](https://muhammadzaini213.github.io/Portable-Keyboard/#download). Android 5.0 or newer.
 
-For emoji, install `PortableKeyboard-Emoji.apk` from the same page. It has no icon of its own: the emoji key appears next to the space bar the next time the keyboard opens.
+Extras are on the same page. They have no icon of their own and show up the next time the keyboard opens:
+
+- `PortableKeyboard-Emoji.apk`: an emoji key next to the space bar.
+- `PortableKeyboard-Clipboard.apk`: a clipboard sign above the keys, with what was copied in the last hour.
+- `PortableKeyboard-Spanish.apk`: a globe key that changes to Spanish and back.
 
 1. Install the APK and open **Portable Keyboard**.
 2. **Turn it on** in Android's keyboard list.
@@ -81,7 +85,7 @@ cd android
 ./build.sh                   # 2. build/PortableKeyboard-debug.apk
 ./build.sh install           # 3. adb install on the connected phone
 ./build.sh run               # 4. install and open the setup screen
-../plugins/build-plugin.sh ../plugins/emoji   # 5. the Emoji plugin
+for p in ../plugins/*/; do ../plugins/build-plugin.sh "$p"; done   # 5. the plugins
 ```
 
 Needs the Android SDK with `build-tools;34.0.0` and `platforms;android-34` in `ANDROID_HOME` (default `~/SDKs/android`).
@@ -134,7 +138,9 @@ Portable-Keyboard/
 ├── docs/                            # GitHub Pages site
 ├── plugins/
 │   ├── build-plugin.sh              # builds one plugin APK
-│   └── emoji/                       # the Emoji plugin
+│   ├── clipboard/                   # the Clipboard plugin
+│   ├── emoji/                       # the Emoji plugin
+│   └── spanish/                     # Spanish: a layout and a word list, no code
 ├── spec/                            # roadmap, keyboard, suggestions, plugins
 ├── scripts/
 │   ├── version.py                   # bump / check the version

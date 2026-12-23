@@ -7,6 +7,8 @@ files the keyboard reads ([`scripts/dictionary.py`](../scripts/dictionary.py)); 
 A weight is 1 to 255 on a log scale: 13 more is twice as frequent. Weight 0 is a known word that is
 never suggested, used for offensive words.
 
+The Spanish list belongs to its plugin: [`plugins/spanish/NOTICE.md`](../plugins/spanish/NOTICE.md).
+
 ## Sources and licences
 
 These files have their own licence. They are **not** under the GPL-3.0-or-later of the code.
@@ -25,6 +27,7 @@ does all of it.
 |---|---|
 | `id_50k.txt` | `f2eea0da9735b7040efbfa813f5f875ec931de5a0ec70a6f28213ea60a87bb38` |
 | `en_50k.txt` | `5351ff405b1126ef555791dd4d9798a48e3e9a501a9fc481a9da957752cfb458` |
+| `es_50k.txt` | `dcff3ad4316192f4dc4ff7d26e637c6ff314ef1ca0f3f720c5649018a71056c0` |
 
 ### SCOWL notice
 
