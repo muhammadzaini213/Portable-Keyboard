@@ -178,13 +178,16 @@ exit
 fi
 
 run_suite typing ""
-# This image has no lock screen until it is turned on; Android 5.0 has one, and no such command.
-$adb shell locksettings set-disabled false > /dev/null 2>&1 || true
-$adb shell input keyevent 223 # sleep; the lock may follow five seconds later
-sleep 7
-$adb shell input keyevent 224 # wake up
+# Lock the phone. Without a wake lock the emulator sleeps with its screen, and adb never answers.
+$adb root > /dev/null 2>&1 || true
+timeout 30 $adb wait-for-device
+timeout 10 $adb shell 'echo ci > /sys/power/wake_lock' || true
+sdk="$($adb shell getprop ro.build.version.sdk | tr -d '\r')"
+# Newer images have no lock screen until it is turned on.
+if [[ "$sdk" -ge 28 ]]; then timeout 20 $adb shell locksettings set-disabled false; fi
+timeout 20 $adb shell 'input keyevent 223; sleep 7; input keyevent 224' || echo "the phone did not wake up again"
 sleep 2
-$adb shell dumpsys power | grep -m1 mWakefulness || true
+timeout 10 $adb shell dumpsys power | grep -m1 mWakefulness || true
 run_suite locked ""
 
 # Plugins: one with another key, one that crashes, and the real one. All have the same package name.
